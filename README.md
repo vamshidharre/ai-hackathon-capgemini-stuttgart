@@ -46,7 +46,7 @@ The command runs the same CLI and summarizes the run log and metrics. It accepts
 
 ## Pitch deck
 
-**[Open the pitch deck → `presentation/pitch-site/`](presentation/pitch-site/)** (9 slides, 6 minutes)
+**[Open the pitch deck → `presentation/pitch-site/`](presentation/pitch-site/)** (in German, 9 slides, 6 minutes)
 
 GitHub shows `index.html` as code, not as slides. To see the slides:
 

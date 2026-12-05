@@ -1,30 +1,30 @@
-# Agentic AutoML · pitch deck
+# Agentic AutoML · Pitch-Deck (Deutsch)
 
-Slide deck for the AI Hackathon × Capgemini (START Stuttgart), Case 3 "Agentic AutoML".
-Plain HTML, CSS and JavaScript: no build step, no internet needed.
+Folien für den AI Hackathon × Capgemini (START Stuttgart), Case 3 „Agentic AutoML“, Team MECB.
+Reines HTML, CSS und JavaScript: kein Build-Schritt, kein Internet nötig.
 
-Project code: https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart
+Projektcode: https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart
 
-## Present
+## Präsentieren
 
-Open `index.html` in Chrome or Edge straight from disk: no internet or server needed.
+`index.html` in Chrome oder Edge öffnen, direkt von der Festplatte: kein Internet und kein Server nötig.
 
-| Key | Action |
+| Taste | Aktion |
 | --- | --- |
-| → / Space / PageDown / click right side | Next slide |
-| ← / PageUp / click left side | Previous slide |
-| Swipe left / right | Next / previous (phones) |
-| F | Fullscreen |
-| S | Speaker notes in a second window (notes, time budget, timer) |
-| P | Play / pause the demo video (slide 4) |
-| Home / End | First / last slide |
+| → / Leertaste / Bild ab / Klick rechts | Nächste Folie |
+| ← / Bild auf / Klick links | Vorherige Folie |
+| Wischen links / rechts | Weiter / zurück (Handy) |
+| F | Vollbild |
+| S | Sprechernotizen im zweiten Fenster (Notizen, Zeitbudget, Timer) |
+| P | Demo-Video abspielen / pausieren (Folie 4) |
+| Pos1 / Ende | Erste / letzte Folie |
 
-Speaker notes: allow pop-ups for the page if the notes window does not open.
+Sprechernotizen: Pop-ups für die Seite erlauben, falls sich das Notizfenster nicht öffnet.
 
-## Demo video
+## Demo-Video
 
-Put the backup recording next to `index.html` as `demo.mp4`. Until it exists, slide 4 shows a "Live run" card.
+Die Backup-Aufnahme als `demo.mp4` neben `index.html` legen. Solange sie fehlt, spielt Folie 4 das Log eines echten Demo-Laufs ab.
 
-## PDF backup
+## PDF-Backup
 
-Chrome → Ctrl+P → Save as PDF prints every slide on its own page.
+Chrome → Strg+P → Als PDF speichern: jede Folie auf einer eigenen Seite.

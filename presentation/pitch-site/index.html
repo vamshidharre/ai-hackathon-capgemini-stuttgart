@@ -1,21 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Agentic AutoML · MECB</title>
-<meta name="description" content="Four AI agents turn any table into a tested, ready-to-run machine learning project. AI Hackathon × Capgemini, Case 3. Team MECB.">
-<link rel="stylesheet" href="style.css?v=3">
+<meta name="description" content="Vier KI-Agenten machen aus jeder Tabelle ein getestetes, sofort lauffähiges Machine-Learning-Projekt. AI Hackathon × Capgemini, Case 3. Team MECB.">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
 <!--
-  HOW TO EDIT (no tools needed)
-  - Team name: search for class="team-name".
-  - Each slide is one <section class="slide">. Speaker notes are in <aside class="notes">.
-  - Every number has a comment next to it naming the file it came from (project repo,
-    commit ae81262). Main sources: docs/results_for_pitch.md, docs/solo_timings.md, STATUS.md.
+  BEARBEITEN (keine Tools nötig)
+  - Teamname: nach class="team-name" suchen.
+  - Jede Folie ist ein <section class="slide">. Sprechernotizen stehen in <aside class="notes">.
+  - Neben jeder Zahl steht ein Kommentar mit der Quelldatei (Projekt-Repo, Commit ae81262,
+    unverändert gültig bis 5db4971). Hauptquellen: docs/results_for_pitch.md, docs/solo_timings.md, STATUS.md.
+  - Zahlen mit Dezimalkomma (0,96). Die Count-up-Zahlen setzen das Komma automatisch (slides.js).
 -->
 
 <div class="progress" aria-hidden="true"><div class="progress-fill"></div></div>
@@ -23,268 +24,268 @@
 
 <main class="deck" aria-live="polite">
 
-<!-- ===== SLIDE 1: TITLE ===== -->
-<section class="slide slide-title" data-title="Title">
+<!-- ===== FOLIE 1: TITEL ===== -->
+<section class="slide slide-title" data-title="Titel">
   <p class="eyebrow"><span class="team-name">MECB</span></p>
   <h1>Agentic AutoML</h1>
-  <p class="lead">Four AI agents turn any table into a tested, ready&#8209;to&#8209;run model.</p>
+  <p class="lead">Vier KI&#8209;Agenten machen aus jeder Tabelle ein getestetes, sofort lauffähiges Modell.</p>
   <p class="event">AI Hackathon × Capgemini · START Stuttgart · Case 3</p>
-  <p class="hint">→ next · F fullscreen · S speaker notes</p>
+  <p class="hint">→ weiter · F Vollbild · S Sprechernotizen</p>
   <aside class="notes" data-time="0:00 – 0:10">
-    We are MECB. One sentence on the team, then straight to the problem.
+    Wir sind MECB. Ein Satz zum Team, dann direkt zum Problem.
   </aside>
 </section>
 
-<!-- ===== SLIDE 2: PROBLEM ===== -->
-<section class="slide slide-problem" data-title="The problem">
-  <p class="section"><b>01</b> The problem</p>
+<!-- ===== FOLIE 2: PROBLEM ===== -->
+<section class="slide slide-problem" data-title="Das Problem">
+  <p class="section"><b>01</b> Das Problem</p>
   <div class="split">
     <div class="huge" data-count="16" data-decimals="0">16</div><!-- docs/problem_brief.md -->
     <div class="split-text">
-      <p class="big-line">buying contacts. Every product has to go to one of them.</p>
-      <p>The old rule engine broke.</p>
-      <p>Every new table still needs a data scientist.</p>
+      <p class="big-line">Einkaufskontakte. Jedes Produkt muss zu einem von ihnen.</p>
+      <p>Die alte Regel&#8209;Engine ist gescheitert.</p>
+      <p>Jede neue Tabelle braucht noch immer einen Data Scientist.</p>
     </div>
   </div>
   <aside class="notes" data-time="0:10 – 0:40">
-    Retail teams route every product (SKU) to one of 16 buying contacts.
-    The hand-written rule engine covered only a few contacts and became impossible to maintain.
-    Classical machine learning is cheaper and keeps the data in-house, but every new table still needs a data scientist.
+    Retail-Teams ordnen jedes Produkt (SKU) einem von 16 Einkaufskontakten zu.
+    Die handgeschriebene Regel-Engine deckte nur wenige Kontakte ab und war nicht mehr wartbar.
+    Klassisches Machine Learning ist günstiger und hält die Daten im Haus, aber jede neue Tabelle braucht noch immer einen Data Scientist.
   </aside>
 </section>
 
-<!-- ===== SLIDE 3: OUR ANSWER ===== -->
-<section class="slide slide-answer" data-title="Our answer: four agents">
-  <p class="section"><b>02</b> Our answer</p>
-  <h2>Four agents. One command.</h2>
-  <ol class="pipeline" aria-label="Pipeline: data, Profiler, Modeler, Evaluator, Packager, ready project">
-    <li class="node node-io" style="--i:0"><span class="node-name">Your table</span><span class="node-sub">any CSV</span></li>
+<!-- ===== FOLIE 3: UNSERE LÖSUNG ===== -->
+<section class="slide slide-answer" data-title="Unsere Lösung: vier Agenten">
+  <p class="section"><b>02</b> Unsere Lösung</p>
+  <h2>Vier Agenten. Ein Befehl.</h2>
+  <ol class="pipeline" aria-label="Pipeline: Daten, Profiler, Modeler, Evaluator, Packager, fertiges Projekt">
+    <li class="node node-io" style="--i:0"><span class="node-name">Ihre Tabelle</span><span class="node-sub">jede CSV</span></li>
     <li class="link" style="--i:0" aria-hidden="true"></li>
-    <li class="node" style="--i:1"><span class="node-num">1</span><span class="node-name">Profiler</span><span class="node-sub">reads the data</span></li>
+    <li class="node" style="--i:1"><span class="node-num">1</span><span class="node-name">Profiler</span><span class="node-sub">liest die Daten</span></li>
     <li class="link" style="--i:1" aria-hidden="true"></li>
-    <li class="node" style="--i:2"><span class="node-num">2</span><span class="node-name">Modeler</span><span class="node-sub">picks the model</span></li>
+    <li class="node" style="--i:2"><span class="node-num">2</span><span class="node-name">Modeler</span><span class="node-sub">wählt das Modell</span></li>
     <li class="link" style="--i:2" aria-hidden="true"></li>
-    <li class="node" style="--i:3"><span class="node-num">3</span><span class="node-name">Evaluator</span><span class="node-sub">checks it</span></li>
+    <li class="node" style="--i:3"><span class="node-num">3</span><span class="node-name">Evaluator</span><span class="node-sub">prüft es</span></li>
     <li class="link" style="--i:3" aria-hidden="true"></li>
-    <li class="node" style="--i:4"><span class="node-num">4</span><span class="node-name">Packager</span><span class="node-sub">ships it</span></li>
+    <li class="node" style="--i:4"><span class="node-num">4</span><span class="node-name">Packager</span><span class="node-sub">liefert es aus</span></li>
     <li class="link" style="--i:4" aria-hidden="true"></li>
-    <li class="node node-io node-out" style="--i:5"><span class="node-name">Ready project</span><span class="node-sub">tested, runnable</span></li>
+    <li class="node node-io node-out" style="--i:5"><span class="node-name">Fertiges Projekt</span><span class="node-sub">getestet, lauffähig</span></li>
   </ol>
-  <p>Agents decide what the data means. Python does the maths.<br>If an agent fails, a safe rule takes over.</p>
+  <p>Agenten entscheiden, was die Daten bedeuten. Python rechnet.<br>Fällt ein Agent aus, greift eine sichere Regel.</p>
   <p class="privacy">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-    The AI sees column names and statistics, never rows or cell values.<!-- docs/results_for_pitch.md "What to say about the agents"; STATUS.md "Data residency" -->
+    Die KI sieht nur Spaltennamen und Statistiken, nie Zeilen oder Zellwerte.<!-- docs/results_for_pitch.md "What to say about the agents"; STATUS.md "Data residency" -->
   </p>
   <aside class="notes" data-time="0:40 – 1:40">
-    One agent reads the data, one picks the model, one checks the model isn't broken, one packages it.
-    Agents decide meaning; Python does all the maths. A fixed state machine runs the steps in order.
-    If an agent fails, times out or answers nonsense, a safe rule takes over, so a run never dies because of the AI.
-    Privacy: the AI only sees column names, statistics and the data dictionary. No rows, no cell values.
+    Ein Agent liest die Daten, einer wählt das Modell, einer prüft, dass das Modell nicht kaputt ist, einer verpackt es.
+    Agenten entscheiden über die Bedeutung, Python macht die ganze Mathematik. Eine feste Zustandsmaschine führt die Schritte der Reihe nach aus.
+    Fällt ein Agent aus, läuft in ein Timeout oder antwortet Unsinn, greift eine sichere Regel. Ein Lauf scheitert also nie an der KI.
+    Datenschutz: Die KI sieht nur Spaltennamen, Statistiken und das Datenwörterbuch. Keine Zeilen, keine Zellwerte.
   </aside>
 </section>
 
-<!-- ===== SLIDE 4: DEMO ===== -->
-<section class="slide slide-demo" data-title="Live demo">
-  <p class="section"><b>03</b> Live demo</p>
+<!-- ===== FOLIE 4: DEMO ===== -->
+<section class="slide slide-demo" data-title="Live-Demo">
+  <p class="section"><b>03</b> Live&#8209;Demo</p>
   <div class="demo">
     <div class="screen">
       <video id="demo-video" src="demo.mp4" controls playsinline preload="metadata"></video>
-      <!-- Shown until demo.mp4 exists: a replay of forced demo run 1.
-           Timings: docs/solo_timings.md, "Demo 1" stage table (cumulative, run 20261205T142303Z-bb1007e6).
-           Scores: docs/results_for_pitch.md "The demo" and docs/solo_timings.md (Demo 1: 0.9669).
-           Drops: orchestrator/prompts/profiler.md; data dictionary says row_id is "not a predictive feature".
-           3 tests: orchestrator/templates/test_inference.py; STATUS.md "3 packaged tests passed". -->
-      <div class="runlog" aria-label="Replay of a recorded demo run">
-        <div class="runlog-bar"><i></i><i></i><i></i><span>automl · demo run</span><span class="rec">replay</span></div>
+      <!-- Wird angezeigt, solange demo.mp4 fehlt: Wiedergabe des erzwungenen Demo-Laufs 1.
+           Zeiten: docs/solo_timings.md, Tabelle "Demo 1" (kumuliert, Lauf 20261205T142303Z-bb1007e6).
+           Scores: docs/results_for_pitch.md "The demo" und docs/solo_timings.md (Demo 1: 0.9669).
+           Entfernte Spalten: orchestrator/prompts/profiler.md; Datenwörterbuch: row_id ist "not a predictive feature".
+           3 Tests: orchestrator/templates/test_inference.py; STATUS.md "3 packaged tests passed". -->
+      <div class="runlog" aria-label="Wiedergabe eines aufgezeichneten Demo-Laufs">
+        <div class="runlog-bar"><i></i><i></i><i></i><span>automl · Demo&#8209;Lauf</span><span class="rec">Aufzeichnung</span></div>
         <ol class="runlog-lines">
-          <li><time>00.0</time><b>start</b><span>demo mode · one grouped fold</span></li>
-          <li><time>04.5</time><b>Profiler</b><span>drops <code>row_id</code>: not a predictive feature</span></li>
-          <li><time>04.5</time><b>Profiler</b><span>drops near-constant columns</span></li>
-          <li><time>06.1</time><b>Modeler</b><span>forced: LightGBM, no class weights</span></li>
-          <li><time>21.2</time><b>CV</b><span>trained on one grouped fold</span></li>
-          <li class="bad"><time>23.5</time><b>Evaluator</b><span>macro-F1 under 0.25 → <em>reject</em></span></li>
-          <li><time>23.5</time><b>Evaluator</b><span>fix: switch on class weights</span></li>
-          <li><time>26.2</time><b>CV</b><span>rechecking the fixed model</span></li>
-          <li class="good"><time>28.4</time><b>Evaluator</b><span>macro-F1 0.967 → <em>accept</em></span></li>
-          <li><time>31.6</time><b>Packager</b><span>project + plain-language model card</span></li>
-          <li class="good"><time>37.5</time><b>pytest</b><span>3 tests passed</span></li>
-          <li><time>38.1</time><b>done</b><span>38.1 s end to end</span></li>
+          <li><time>00,0</time><b>Start</b><span>Demo&#8209;Modus · ein gruppierter Fold</span></li>
+          <li><time>04,5</time><b>Profiler</b><span>entfernt <code>row_id</code>: kein Vorhersagemerkmal</span></li>
+          <li><time>04,5</time><b>Profiler</b><span>entfernt fast konstante Spalten</span></li>
+          <li><time>06,1</time><b>Modeler</b><span>erzwungen: LightGBM, ungewichtet</span></li>
+          <li><time>21,2</time><b>CV</b><span>auf einem gruppierten Fold trainiert</span></li>
+          <li class="bad"><time>23,5</time><b>Evaluator</b><span>Macro&#8209;F1 unter 0,25 → <em>abgelehnt</em></span></li>
+          <li><time>23,5</time><b>Evaluator</b><span>Fix: Klassengewichte aktivieren</span></li>
+          <li><time>26,2</time><b>CV</b><span>prüft das reparierte Modell</span></li>
+          <li class="good"><time>28,4</time><b>Evaluator</b><span>Macro&#8209;F1 0,967 → <em>akzeptiert</em></span></li>
+          <li><time>31,6</time><b>Packager</b><span>Projekt + verständliche Model Card</span></li>
+          <li class="good"><time>37,5</time><b>pytest</b><span>3 Tests bestanden</span></li>
+          <li><time>38,1</time><b>fertig</b><span>38,1 s von Anfang bis Ende</span></li>
         </ol>
       </div>
     </div>
     <ol class="checkpoints">
-      <li><b>1</b>The Profiler says which columns it dropped, and why.</li>
-      <li><b>2</b>The Evaluator catches a broken model and fixes it.</li>
-      <li><b>3</b>The finished project passes its own tests.</li>
+      <li><b>1</b>Der Profiler sagt, welche Spalten er entfernt hat, und warum.</li>
+      <li><b>2</b>Der Evaluator erkennt ein kaputtes Modell und repariert es.</li>
+      <li><b>3</b>Das fertige Projekt besteht seine eigenen Tests.</li>
     </ol>
   </div>
-  <p class="caption">Demo run: about 40 seconds.<!-- docs/solo_timings.md: forced demo 37.71–41.69 s, mean 39.17 s --></p>
+  <p class="caption">Demo&#8209;Lauf: etwa 40 Sekunden.<!-- docs/solo_timings.md: forced demo 37.71–41.69 s, mean 39.17 s --></p>
   <aside class="notes" data-time="1:40 – 3:40">
-    Live run, or the backup video (press P or click the video). Without the video, the slide replays the log of a real demo run.
-    Point at three things: (a) the Profiler explaining which columns it dropped and why;
-    (b) the Evaluator rejecting the broken model (under 0.25) and switching on class weights, back to about 0.97;
-    (c) the generated project's tests passing.
-    The whole demo takes about 40 seconds.
+    Live-Lauf oder das Backup-Video (P drücken oder auf das Video klicken). Ohne Video spielt die Folie das Log eines echten Demo-Laufs ab.
+    Auf drei Dinge zeigen: (a) Der Profiler erklärt, welche Spalten er entfernt hat und warum;
+    (b) der Evaluator lehnt das kaputte Modell ab (unter 0,25) und aktiviert Klassengewichte, zurück auf etwa 0,97;
+    (c) die Tests des erzeugten Projekts laufen durch.
+    Die ganze Demo dauert etwa 40 Sekunden.
   </aside>
 </section>
 
-<!-- ===== SLIDE 5: RESULTS ===== -->
-<section class="slide slide-results" data-title="Results">
-  <p class="section"><b>04</b> Results</p>
+<!-- ===== FOLIE 5: ERGEBNISSE ===== -->
+<section class="slide slide-results" data-title="Ergebnisse">
+  <p class="section"><b>04</b> Ergebnisse</p>
   <div class="headline-number">
-    <div class="huge" data-count="0.96" data-decimals="2">0.96</div><!-- docs/results_for_pitch.md: "about 0.96" (0.961–0.966 across four runs); presentation/PROMPT_for_pitch_site.md: "Show it as 0.96" -->
-    <p class="big-line">macro-F1 on the real data.<br><span class="muted">Official baseline: 0.91.</span><!-- docs/results_for_pitch.md: 0.912 ± 0.009; PRESENTATION_GUIDE.md §3: 0.91 --></p>
+    <div class="huge" data-count="0.96" data-decimals="2">0,96</div><!-- docs/results_for_pitch.md: "about 0.96" (0.961–0.966 across four runs); presentation/PROMPT_for_pitch_site.md: "Show it as 0.96"; docs/experiments_toward_097.md: 0.97 not reached, nothing adopted -->
+    <p class="big-line">Macro&#8209;F1 auf den echten Daten.<br><span class="muted">Offizielle Baseline: 0,91.</span><!-- docs/results_for_pitch.md: 0.912 ± 0.009; PRESENTATION_GUIDE.md §3: 0.91 --></p>
   </div>
-  <div class="bars" role="img" aria-label="Macro-F1: guessing the biggest contact 0.05, official baseline 0.91, our pipeline 0.96">
+  <div class="bars" role="img" aria-label="Macro-F1: größten Kontakt raten 0,05, offizielle Baseline 0,91, unsere Pipeline 0,96">
     <div class="bar-row" style="--v:0.05; --d:0">
-      <span class="bar-label">Guess the biggest contact</span>
+      <span class="bar-label">Größten Kontakt raten</span>
       <span class="bar-track"><span class="bar-fill muted"></span></span>
-      <span class="bar-value">0.05</span><!-- docs/results_for_pitch.md: majority 0.050 -->
+      <span class="bar-value">0,05</span><!-- docs/results_for_pitch.md: majority 0.050 -->
     </div>
     <div class="bar-row" style="--v:0.912; --d:1">
-      <span class="bar-label">Official baseline</span>
+      <span class="bar-label">Offizielle Baseline</span>
       <span class="bar-track"><span class="bar-fill muted"></span></span>
-      <span class="bar-value">0.91</span><!-- docs/results_for_pitch.md: 0.912 -->
+      <span class="bar-value">0,91</span><!-- docs/results_for_pitch.md: 0.912 -->
     </div>
     <div class="bar-row is-ours" style="--v:0.96; --d:2">
-      <span class="bar-label">Our pipeline</span>
+      <span class="bar-label">Unsere Pipeline</span>
       <span class="bar-track"><span class="bar-fill"></span></span>
-      <span class="bar-value">0.96</span><!-- docs/results_for_pitch.md: about 0.96 -->
+      <span class="bar-value">0,96</span><!-- docs/results_for_pitch.md: about 0.96 -->
     </div>
   </div>
   <div class="stats">
-    <div class="stat"><span class="stat-num">3.5 min</span><span class="stat-label">per full run</span></div><!-- docs/solo_timings.md: 193.68–209.09 s; docs/results_for_pitch.md "about 3.5 min" -->
-    <div class="stat"><span class="stat-num">$0.0017</span><span class="stat-label">AI cost per run</span></div><!-- docs/results_for_pitch.md "about $0.0017" -->
-    <div class="stat"><span class="stat-num">€0.02</span><span class="stat-label">compute per run</span></div><!-- docs/results_for_pitch.md "about €0.02" -->
+    <div class="stat"><span class="stat-num">3,5 Min.</span><span class="stat-label">pro Komplettlauf</span></div><!-- docs/solo_timings.md: 193.68–209.09 s; docs/results_for_pitch.md "about 3.5 min" -->
+    <div class="stat"><span class="stat-num">0,0017 $</span><span class="stat-label">KI&#8209;Kosten pro Lauf</span></div><!-- docs/results_for_pitch.md "about $0.0017" -->
+    <div class="stat"><span class="stat-num">0,02 €</span><span class="stat-label">Rechenkosten pro Lauf</span></div><!-- docs/results_for_pitch.md "about €0.02" -->
   </div>
   <aside class="notes" data-time="3:40 – 4:15">
-    Score is macro-F1: the average over all 16 contacts, so small contacts count as much as big ones.
-    We score about 0.96 (0.961 to 0.966 across four live runs), against 0.91 for the official decision-tree baseline. Guessing the biggest contact gets 0.05.
-    A full run takes about three and a half minutes. AI cost is about $0.0017 per run, under a fifth of a cent. Compute is about 2 euro cents.
-    Honesty line: "If you test the official baseline the easy way, it looks like 0.95. Tested properly, it's 0.91. We report the proper numbers."
+    Der Score ist Macro-F1: der Durchschnitt über alle 16 Kontakte, kleine Kontakte zählen also genauso viel wie große.
+    Wir erreichen etwa 0,96 (0,961 bis 0,966 über vier Live-Läufe), gegenüber 0,91 für die offizielle Entscheidungsbaum-Baseline. Den größten Kontakt zu raten ergibt 0,05.
+    Ein Komplettlauf dauert etwa dreieinhalb Minuten. Die KI kostet etwa 0,0017 Dollar pro Lauf, weniger als ein Fünftel Cent. Rechenkosten etwa 2 Euro-Cent.
+    Ehrlichkeits-Satz: „Testet man die offizielle Baseline auf die einfache Art, sieht sie nach 0,95 aus. Richtig getestet sind es 0,91. Wir zeigen die richtigen Zahlen.“
   </aside>
 </section>
 
-<!-- ===== SLIDE 6: WHY AGENTS ===== -->
-<section class="slide slide-why" data-title="Why agents, not a script?">
-  <p class="section"><b>05</b> Why agents, not a script?</p>
-  <h2>Agents don't raise the score.<br>They stop it from breaking.</h2>
+<!-- ===== FOLIE 6: WARUM AGENTEN ===== -->
+<section class="slide slide-why" data-title="Warum Agenten statt Skript?">
+  <p class="section"><b>05</b> Warum Agenten statt Skript?</p>
+  <h2>Agenten erhöhen den Score nicht.<br>Sie verhindern, dass er einbricht.</h2>
   <div class="why">
-    <svg class="collapse-chart" viewBox="0 0 900 470" role="img" aria-label="With one wrong setting the model collapses below 0.25 macro-F1, under the 0.91 baseline. The Evaluator blocks it and recovers to 0.97.">
-      <!-- y scale: score 0 → y=400, score 1 → y=40 (360 px per 1.0) -->
+    <svg class="collapse-chart" viewBox="0 0 900 470" role="img" aria-label="Mit einer falschen Einstellung fällt das Modell unter 0,25 Macro-F1, weit unter die Baseline von 0,91. Der Evaluator blockiert es und kommt zurück auf 0,97.">
+      <!-- y-Skala: Score 0 → y=400, Score 1 → y=40 (360 px pro 1,0) -->
       <line class="axis" x1="60" y1="400" x2="880" y2="400"/>
-      <!-- official baseline 0.912 → y = 400 - 0.912*360 = 71.7 -->
+      <!-- offizielle Baseline 0.912 → y = 400 - 0.912*360 = 71.7 -->
       <line class="baseline-line" x1="60" y1="71.7" x2="880" y2="71.7"/>
-      <text class="chart-note" x="64" y="56" text-anchor="start">official baseline 0.91</text><!-- docs/results_for_pitch.md: 0.912 -->
+      <text class="chart-note" x="64" y="56" text-anchor="start">offizielle Baseline 0,91</text><!-- docs/results_for_pitch.md: 0.912 -->
 
-      <!-- Bar A: demo collapse 0.12–0.25 (three demos: 0.12, 0.20, 0.25). solid to 0.12 (y=356.8), light to 0.25 (y=310) -->
+      <!-- Balken A: Demo-Einbruch 0.12–0.25 (drei Demos: 0.12, 0.20, 0.25). solide bis 0.12 (y=356.8), hell bis 0.25 (y=310) -->
       <g class="bar-a">
         <rect class="bar-solid" x="130" y="356.8" width="200" height="43.2"/>
         <rect class="bar-range" x="130" y="310" width="200" height="46.8"/>
       </g>
-      <text class="chart-value" x="230" y="292" text-anchor="middle">under 0.25</text><!-- docs/results_for_pitch.md "The demo": 0.12–0.25 -->
-      <text class="chart-label" x="230" y="447" text-anchor="middle">One wrong setting</text>
+      <text class="chart-value" x="230" y="292" text-anchor="middle">unter 0,25</text><!-- docs/results_for_pitch.md "The demo": 0.12–0.25 -->
+      <text class="chart-label" x="230" y="447" text-anchor="middle">Eine falsche Einstellung</text>
 
-      <!-- Evaluator arrow -->
+      <!-- Evaluator-Pfeil -->
       <path class="eval-arrow" d="M365 300 C 435 270, 475 170, 560 150"/>
       <path class="eval-head" d="M548 137 L566 149 L551 165"/>
-      <text class="chart-note arrow-label" x="445" y="170" text-anchor="end">Evaluator blocks it,</text>
-      <text class="chart-note arrow-label" x="445" y="208" text-anchor="end">turns on class weights</text>
+      <text class="chart-note arrow-label" x="445" y="170" text-anchor="end">Evaluator blockiert,</text>
+      <text class="chart-note arrow-label" x="445" y="208" text-anchor="end">aktiviert Klassengewichte</text>
 
-      <!-- Bar B: recovered 0.97 → y = 400 - 0.97*360 = 50.8 -->
+      <!-- Balken B: repariert 0.97 → y = 400 - 0.97*360 = 50.8 -->
       <rect class="bar-b" x="590" y="50.8" width="200" height="349.2"/>
-      <text class="chart-value on-bar value-b" x="690" y="112" text-anchor="middle">0.97</text><!-- docs/results_for_pitch.md: 0.966–0.970; PROMPT_for_pitch_site.md "about 0.97" -->
-      <text class="chart-label" x="690" y="447" text-anchor="middle">After the Evaluator</text>
+      <text class="chart-value on-bar value-b" x="690" y="112" text-anchor="middle">0,97</text><!-- docs/results_for_pitch.md: 0.966–0.970; PROMPT_for_pitch_site.md "about 0.97" -->
+      <text class="chart-label" x="690" y="447" text-anchor="middle">Nach dem Evaluator</text>
     </svg>
     <ul class="why-points">
-      <li><strong>Fixes broken models.</strong>One wrong setting and the score collapses.</li>
-      <li><strong>Catches leaked columns.</strong><q>a downstream action taken after return</q></li><!-- docs/reusability_results.md "Gauntlet leakage"; docs/results_for_pitch.md -->
-      <li><strong>Never breaks.</strong>AI switched off: safe rules still score about 0.96.</li><!-- docs/results_for_pitch.md: --no-llm scores 0.9645; docs/solo_timings.md -->
+      <li><strong>Repariert kaputte Modelle.</strong>Eine falsche Einstellung, und der Score bricht ein.</li>
+      <li><strong>Erkennt Datenlecks.</strong><q lang="en">a downstream action taken after return</q></li><!-- docs/reusability_results.md "Gauntlet leakage" (Originalzitat des Profilers, Englisch); docs/results_for_pitch.md -->
+      <li><strong>Fällt nie aus.</strong>KI abgeschaltet: Sichere Regeln erreichen trotzdem etwa 0,96.</li><!-- docs/results_for_pitch.md: --no-llm scores 0.9645; docs/solo_timings.md -->
     </ul>
   </div>
   <aside class="notes" data-time="4:15 – 5:00">
-    Be honest: the agents don't raise the score. It is the same with or without them (0.9601 with the dictionary, 0.9598 without).
-    Their value: the winning model is one setting away from collapse. Without class weights it drops under 0.25. Our Evaluator catches that and recovers to about 0.97.
-    The Profiler catches leaked columns: on our trap file it removed a planted column on its own, calling it "a downstream action taken after return".
-    Every decision comes with a reason in plain words, and it works on any table without changes.
-    And if the AI is switched off, the safe rules still score 0.9645. The pipeline never breaks.
+    Ehrlich sein: Die Agenten erhöhen den Score nicht. Er ist mit und ohne sie gleich (0,9601 mit Datenwörterbuch, 0,9598 ohne).
+    Ihr Wert: Das beste Modell ist eine Einstellung vom Absturz entfernt. Ohne Klassengewichte fällt es unter 0,25. Unser Evaluator erkennt das und kommt zurück auf etwa 0,97.
+    Der Profiler erkennt Datenlecks: In unserer Fallen-Datei hat er eine eingebaute Spalte selbst entfernt, mit der Begründung „eine nachgelagerte Aktion nach der Rücksendung“ (Zitat auf der Folie im englischen Original).
+    Jede Entscheidung kommt mit einer Begründung in Klartext, und es funktioniert ohne Änderungen mit jeder Tabelle.
+    Und ist die KI abgeschaltet, erreichen die sicheren Regeln trotzdem 0,9645. Die Pipeline fällt nie aus.
   </aside>
 </section>
 
-<!-- ===== SLIDE 7: WORKS ON ANY TABLE ===== -->
-<section class="slide slide-reuse" data-title="Works on any table">
-  <p class="section"><b>06</b> Works on any table</p>
-  <h2>Same command. No code changes.</h2>
+<!-- ===== FOLIE 7: JEDE TABELLE ===== -->
+<section class="slide slide-reuse" data-title="Funktioniert mit jeder Tabelle">
+  <p class="section"><b>06</b> Funktioniert mit jeder Tabelle</p>
+  <h2>Gleicher Befehl. Kein neuer Code.</h2>
   <div class="legend" aria-hidden="true">
-    <span><i class="sw sw-ours"></i>Our pipeline</span>
-    <span><i class="sw sw-base"></i>Official-style decision tree</span>
+    <span><i class="sw sw-ours"></i>Unsere Pipeline</span>
+    <span><i class="sw sw-base"></i>Entscheidungsbaum wie offizielle Baseline</span>
   </div>
-  <div class="reuse" role="img" aria-label="Macro-F1, ours versus decision tree: Retail case 0.96 vs 0.91; Adult income 0.80 vs 0.76; Car evaluation 0.98 vs 0.95; trap file 0.40 vs 0.37">
-    <!-- all values: docs/results_for_pitch.md "Works on other tables" (blend), shown to 2 decimals as in PRESENTATION_GUIDE.md §3 -->
+  <div class="reuse" role="img" aria-label="Macro-F1, unsere Pipeline gegen Entscheidungsbaum: Retail-Fall 0,96 zu 0,91; Adult Income 0,80 zu 0,76; Car Evaluation 0,98 zu 0,95; Fallen-Datei 0,40 zu 0,37">
+    <!-- alle Werte: docs/results_for_pitch.md "Works on other tables" (Blend), auf 2 Nachkommastellen wie in PRESENTATION_GUIDE.md §3 -->
     <div class="reuse-row" style="--d:0">
-      <span class="reuse-label">Retail case<small>16 classes</small></span>
+      <span class="reuse-label">Retail&#8209;Fall<small>16 Klassen</small></span>
       <span class="pair">
-        <span class="bar-row slim" style="--v:0.961"><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value accent">0.96</span></span><!-- 0.961–0.966 -->
-        <span class="bar-row slim" style="--v:0.912"><span class="bar-track"><span class="bar-fill muted"></span></span><span class="bar-value">0.91</span></span><!-- 0.912 -->
+        <span class="bar-row slim" style="--v:0.961"><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value accent">0,96</span></span><!-- 0.961–0.966 -->
+        <span class="bar-row slim" style="--v:0.912"><span class="bar-track"><span class="bar-fill muted"></span></span><span class="bar-value">0,91</span></span><!-- 0.912 -->
       </span>
     </div>
     <div class="reuse-row" style="--d:1">
-      <span class="reuse-label">Adult income<small>public · 2 classes</small></span>
+      <span class="reuse-label">Adult Income<small>öffentlich · 2 Klassen</small></span>
       <span class="pair">
-        <span class="bar-row slim" style="--v:0.803"><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value accent">0.80</span></span><!-- 0.803 -->
-        <span class="bar-row slim" style="--v:0.764"><span class="bar-track"><span class="bar-fill muted"></span></span><span class="bar-value">0.76</span></span><!-- 0.764 -->
+        <span class="bar-row slim" style="--v:0.803"><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value accent">0,80</span></span><!-- 0.803 -->
+        <span class="bar-row slim" style="--v:0.764"><span class="bar-track"><span class="bar-fill muted"></span></span><span class="bar-value">0,76</span></span><!-- 0.764 -->
       </span>
     </div>
     <div class="reuse-row" style="--d:2">
-      <span class="reuse-label">Car evaluation<small>public · 4 classes</small></span>
+      <span class="reuse-label">Car Evaluation<small>öffentlich · 4 Klassen</small></span>
       <span class="pair">
-        <span class="bar-row slim" style="--v:0.982"><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value accent">0.98</span></span><!-- 0.982 -->
-        <span class="bar-row slim" style="--v:0.953"><span class="bar-track"><span class="bar-fill muted"></span></span><span class="bar-value">0.95</span></span><!-- 0.953 -->
+        <span class="bar-row slim" style="--v:0.982"><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value accent">0,98</span></span><!-- 0.982 -->
+        <span class="bar-row slim" style="--v:0.953"><span class="bar-track"><span class="bar-fill muted"></span></span><span class="bar-value">0,95</span></span><!-- 0.953 -->
       </span>
     </div>
     <div class="reuse-row" style="--d:3">
-      <span class="reuse-label">Trap file<small>planted leak · 3 classes</small></span>
+      <span class="reuse-label">Fallen&#8209;Datei<small>mit Leck · 3 Klassen</small></span>
       <span class="pair">
-        <span class="bar-row slim" style="--v:0.402"><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value accent">0.40</span></span><!-- 0.402 -->
-        <span class="bar-row slim" style="--v:0.368"><span class="bar-track"><span class="bar-fill muted"></span></span><span class="bar-value">0.37</span></span><!-- 0.368 -->
+        <span class="bar-row slim" style="--v:0.402"><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value accent">0,40</span></span><!-- 0.402 -->
+        <span class="bar-row slim" style="--v:0.368"><span class="bar-track"><span class="bar-fill muted"></span></span><span class="bar-value">0,37</span></span><!-- 0.368 -->
       </span>
     </div>
   </div>
-  <p class="caption">Macro-F1, grouped cross-validation, same pipeline as the results slide.</p>
+  <p class="caption">Macro&#8209;F1, gruppierte Kreuzvalidierung, gleiche Pipeline wie Folie 5.</p>
   <aside class="notes" data-time="5:00 – 5:20">
-    The same command, untouched, on four very different tables: our retail case, two public datasets (Adult income, Car evaluation) and our own "nasty" trap file.
-    Every run produced a passing, tested project, and we beat the decision tree every time.
-    The trap file is hard on purpose: a hidden leak column, duplicates, a three-row class and missing labels. The Profiler found the leak on its own.
+    Derselbe Befehl, unverändert, auf vier sehr unterschiedlichen Tabellen: unser Retail-Fall, zwei öffentliche Datensätze (Adult Income, Car Evaluation) und unsere eigene „fiese“ Fallen-Datei.
+    Jeder Lauf hat ein getestetes Projekt erzeugt, das seine Tests besteht, und wir schlagen den Entscheidungsbaum jedes Mal.
+    Die Fallen-Datei ist absichtlich schwer: eine versteckte Leck-Spalte, Duplikate, eine Klasse mit nur drei Zeilen und fehlende Labels. Der Profiler hat das Leck selbst gefunden.
   </aside>
 </section>
 
-<!-- ===== SLIDE 8: NEXT STEPS ===== -->
-<section class="slide slide-next" data-title="Next steps">
-  <p class="section"><b>07</b> Next steps</p>
-  <h2>From hackathon to daily tool.</h2>
+<!-- ===== FOLIE 8: NÄCHSTE SCHRITTE ===== -->
+<section class="slide slide-next" data-title="Nächste Schritte">
+  <p class="section"><b>07</b> Nächste Schritte</p>
+  <h2>Vom Hackathon zum täglichen Werkzeug.</h2>
   <ol class="steps">
-    <li><b>1</b>Read straight from a company database table.</li>
-    <li><b>2</b>Warn when new suppliers or waves appear.</li>
-    <li><b>3</b>Run on demand from the AI tool the team already uses.</li>
+    <li><b>1</b>Direkt aus einer Datenbanktabelle im Unternehmen lesen.</li>
+    <li><b>2</b>Warnen, wenn neue Lieferanten oder Wellen auftauchen.</li>
+    <li><b>3</b>Auf Abruf aus dem KI&#8209;Tool starten, das das Team schon nutzt.</li>
   </ol>
   <aside class="notes" data-time="5:20 – 5:50">
-    Read straight from a database table instead of a CSV.
-    Warn when new suppliers or assortment waves appear, because the model relies on known waves.
-    Run on demand from the AI tool the team already uses (it already works as an OpenCode command).
+    Direkt aus einer Datenbanktabelle lesen statt aus einer CSV.
+    Warnen, wenn neue Lieferanten oder Sortimentswellen auftauchen, denn das Modell stützt sich auf bekannte Wellen.
+    Auf Abruf aus dem KI-Tool starten, das das Team schon nutzt (es funktioniert bereits als OpenCode-Befehl).
   </aside>
 </section>
 
-<!-- ===== SLIDE 9: THANK YOU ===== -->
-<section class="slide slide-thanks" data-title="Thank you">
-  <h1>Thank you.</h1>
-  <p class="lead">Any table in. A tested, ready&#8209;to&#8209;run model out.</p>
+<!-- ===== FOLIE 9: DANKE ===== -->
+<section class="slide slide-thanks" data-title="Vielen Dank">
+  <h1>Vielen Dank.</h1>
+  <p class="lead">Jede Tabelle rein. Ein getestetes, lauffähiges Modell raus.</p>
   <p class="repo">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
     <a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart" target="_blank" rel="noopener">github.com/vamshidharre/ai-hackathon-capgemini-stuttgart</a>
   </p>
   <p class="event"><span class="team-name">MECB</span> · Capgemini Case 3</p>
   <aside class="notes" data-time="5:50 – 6:00">
-    Thank the jury and Capgemini. Open for questions.
+    Der Jury und Capgemini danken. Offen für Fragen.
   </aside>
 </section>
 
@@ -292,6 +293,6 @@
 
 <div class="counter" aria-hidden="true"><span class="counter-now">01</span> / <span class="counter-total">09</span></div>
 
-<script src="slides.js?v=3"></script>
+<script src="slides.js?v=4"></script>
 </body>
 </html>

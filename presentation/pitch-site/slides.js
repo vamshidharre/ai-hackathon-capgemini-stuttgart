@@ -1,4 +1,4 @@
-/* Agentic AutoML pitch deck: navigation, speaker notes, small animations. No dependencies. */
+/* Agentic AutoML Pitch-Deck: Navigation, Sprechernotizen, kleine Animationen. Keine Abhängigkeiten. */
 (function () {
   "use strict";
 
@@ -12,6 +12,9 @@
   var timerStart = null;
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
+  // German decimal comma: 0.96 -> 0,96
+  var comma = /^de/i.test(document.documentElement.lang || "");
+  function num(x, dec) { var t = x.toFixed(dec); return comma ? t.replace(".", ",") : t; }
   document.querySelector(".counter-total").textContent = pad(total);
 
   /* ---------- slide switching ---------- */
@@ -43,7 +46,7 @@
     Array.prototype.forEach.call(els, function (el) {
       var target = parseFloat(el.getAttribute("data-count"));
       var dec = parseInt(el.getAttribute("data-decimals") || "0", 10);
-      var final = target.toFixed(dec);
+      var final = num(target, dec);
       if (reduceMotion || !window.requestAnimationFrame) { el.textContent = final; return; }
       var t0 = null, dur = 750, delay = 200;
       function step(ts) {
@@ -51,10 +54,10 @@
         if (t0 === null) t0 = ts + delay;
         var p = Math.min(1, Math.max(0, (ts - t0) / dur));
         var eased = 1 - Math.pow(1 - p, 3);
-        el.textContent = p >= 1 ? final : (target * eased).toFixed(dec);
+        el.textContent = p >= 1 ? final : num(target * eased, dec);
         if (p < 1) requestAnimationFrame(step);
       }
-      el.textContent = (0).toFixed(dec);
+      el.textContent = num(0, dec);
       requestAnimationFrame(step);
       // Safety net: always land on the real number, even if animation frames are throttled.
       setTimeout(function () { el.textContent = final; }, delay + dur + 150);
@@ -126,14 +129,14 @@
   function openNotes() {
     if (notesWin && !notesWin.closed) { notesWin.focus(); return; }
     notesWin = window.open("", "agentic-automl-notes", "width=900,height=700");
-    if (!notesWin) { alert("Pop-up blocked. Allow pop-ups for this page, then press S again."); return; }
+    if (!notesWin) { alert("Pop-up blockiert. Pop-ups für diese Seite erlauben und dann erneut S drücken."); return; }
     var d = notesWin.document;
     d.open();
-    d.write("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Speaker notes</title><style>" + NOTES_CSS +
+    d.write("<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><title>Sprechernotizen</title><style>" + NOTES_CSS +
       "</style></head><body><div class='top'><div><div class='num' id='n'></div><div class='title' id='t'></div></div>" +
-      "<div><span class='clock' id='c'>0:00</span><button id='reset'>Restart timer</button></div></div>" +
+      "<div><span class='clock' id='c'>0:00</span><button id='reset'>Timer neu starten</button></div></div>" +
       "<div class='budget' id='b'></div><div class='notes' id='notes'></div><div class='next' id='nx'></div>" +
-      "<div class='keys'>Keys work here too: → / Space next · ← back · Timer starts when you leave slide 1.</div></body></html>");
+      "<div class='keys'>Tasten funktionieren auch hier: → / Leertaste weiter · ← zurück · Der Timer startet, sobald Sie Folie 1 verlassen.</div></body></html>");
     d.close();
     d.getElementById("reset").addEventListener("click", function () { timerStart = Date.now(); tick(); });
     d.addEventListener("keydown", onKey);
@@ -149,12 +152,12 @@
     var d = notesWin.document, s = slides[current];
     var aside = s.querySelector(".notes");
     var budget = aside ? aside.getAttribute("data-time") : "";
-    d.getElementById("n").textContent = "Slide " + (current + 1) + " of " + total;
+    d.getElementById("n").textContent = "Folie " + (current + 1) + " von " + total;
     d.getElementById("t").textContent = s.getAttribute("data-title") || "";
-    d.getElementById("b").innerHTML = budget ? "Time budget: <b>" + budget + "</b>" : "";
+    d.getElementById("b").innerHTML = budget ? "Zeitbudget: <b>" + budget + "</b>" : "";
     d.getElementById("notes").textContent = aside ? aside.textContent.replace(/^\s+|\s+$/gm, "").trim() : "";
     var nx = slides[current + 1];
-    d.getElementById("nx").textContent = nx ? "Next: " + nx.getAttribute("data-title") : "Last slide";
+    d.getElementById("nx").textContent = nx ? "Als Nächstes: " + nx.getAttribute("data-title") : "Letzte Folie";
     tick();
   }
 
