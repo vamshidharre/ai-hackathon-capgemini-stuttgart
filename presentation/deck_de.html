@@ -60,7 +60,7 @@
   <div class="grid g4">
     <div class="card step"><b>1 Profiler</b>Liest die Daten, entfernt nutzlose oder riskante Spalten</div>
     <div class="card step"><b>2 Modeler</b>Wählt das Modell</div>
-    <div class="card step"><b>3 Evaluator</b>Prüft es 5-mal, stoppt schlechte Modelle</div>
+    <div class="card step"><b>3 Evaluator</b>Prüft es fünfmal, stoppt schlechte Modelle</div>
     <div class="card step"><b>4 Packager</b>Baut ein getestetes Projekt</div>
   </div>
   <p style="margin-top:1.2em">Die KI entscheidet. Python rechnet.</p>
@@ -74,7 +74,7 @@
   <h2>Der Evaluator erkennt ein kaputtes Modell</h2>
   <video src="demo_video_short.mp4" controls preload="metadata"></video>
   <p class="muted">Kaputtes Modell: <b class="accent">0,19</b> → gestoppt → repariert: <b class="good">0,97</b> · 41 Sekunden</p>
-  <div class="note"><b>Sagen:</b> Wir erzwingen ein Modell mit einer falschen Einstellung. Es ignoriert die kleinen Kontakte und erreicht nur 0,19. Der Evaluator stoppt es, korrigiert die Einstellung, und der Wert steigt auf 0,97. Ganz ohne Menschen.</div>
+  <div class="note"><b>Sagen:</b> Wir erzwingen ein Modell mit einer falschen Einstellung. Es ignoriert die kleinen Kontakte und erreicht nur 0,19. Der Evaluator stoppt es, korrigiert die Einstellung, und der Wert steigt auf 0,97. Ganz ohne menschliches Eingreifen.</div>
 </section>
 
 <!-- 5 ERGEBNISSE -->
@@ -87,7 +87,7 @@
     <div class="card"><div class="num">3,4 Min.</div><div class="lbl">Kompletter Lauf, Start bis Ende</div></div>
     <div class="card"><div class="num">0,002 $</div><div class="lbl">KI-Kosten pro Lauf</div></div>
   </div>
-  <p class="muted" style="margin-top:1.2em">Modell: Mix aus LightGBM + HistGradientBoosting · auf 5 Datenteilen geprüft · Duplikate getrennt gehalten</p>
+  <p class="muted" style="margin-top:1.2em">Modell: Mix aus LightGBM + HistGradientBoosting · auf 5 Datenteilen geprüft · Duplikate bleiben im selben Teil</p>
   <div class="note"><b>Sagen:</b> Etwa 0,96 gegenüber 0,91 bei der offiziellen Referenzlösung, und 99,6 Prozent Genauigkeit. Ein kompletter Lauf dauert etwa 3,4 Minuten und kostet weniger als ein Fünftel Cent an KI.</div>
 </section>
 
@@ -100,7 +100,7 @@
     <div class="card"><div class="num">Leck gefunden</div><div class="lbl">Versteckte Schummel-Spalte selbstständig entfernt</div></div>
     <div class="card"><div class="num">Erklärt</div><div class="lbl">Jede Entscheidung in einfachen Worten</div></div>
   </div>
-  <p class="muted" style="margin-top:1.2em">Die Agenten erhöhen nicht den Wert. Sie machen ihn sicher und wiederholbar.</p>
+  <p class="muted" style="margin-top:1.2em">Die Agenten erhöhen den Wert nicht. Sie machen ihn sicher und wiederholbar.</p>
   <div class="note"><b>Sagen:</b> Die Agenten sind nicht da, um den Wert hochzutreiben. Sie erkennen kaputte Modelle, finden Schummel-Spalten und erklären jede Entscheidung.</div>
 </section>
 
