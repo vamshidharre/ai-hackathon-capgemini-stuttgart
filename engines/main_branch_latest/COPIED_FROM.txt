@@ -1,0 +1,1 @@
+Unchanged copy of branch main @ 5db4971 (Record the 0.97 macro-F1 experiments with rerunnable scripts), made 2026-12-05T16:43Z. Do not edit; main itself is never modified from this branch.

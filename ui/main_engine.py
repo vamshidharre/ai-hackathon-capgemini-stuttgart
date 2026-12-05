@@ -15,7 +15,9 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-MAIN_DIR = REPO / "engines" / "main_branch"
+# newest unchanged copy of `main` first (engines/main_branch_latest), the first copy as fallback
+MAIN_DIR = next((d for d in (REPO / "engines" / "main_branch_latest", REPO / "engines" / "main_branch")
+                 if (d / "orchestrator" / "main.py").is_file()), REPO / "engines" / "main_branch")
 RECORDS = REPO / "runs" / ".engines"
 OUT_ROOT = REPO / "output"
 
@@ -92,7 +94,7 @@ class MainRun:
         return self.record
 
     def display_cmd(self) -> str:
-        return "cd engines/main_branch && python " + " ".join(self.cmd[1:]).replace(str(REPO) + os.sep, "")
+        return f"cd engines/{MAIN_DIR.name} && python " + " ".join(self.cmd[1:]).replace(str(REPO) + os.sep, "")
 
 
 def records() -> list[dict]:

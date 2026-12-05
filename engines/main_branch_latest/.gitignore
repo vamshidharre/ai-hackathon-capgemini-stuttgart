@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+*.key
+
+# ML Artifacts & Runs
+runs/
+output_model_project/
+*.joblib
+*.pkl
+mlruns/
+catboost_info/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Organizer dataset: keep out of git until Capgemini allows publishing
+data/
+!tests/data/
+!tests/data/gauntlet.csv
+*.zip
