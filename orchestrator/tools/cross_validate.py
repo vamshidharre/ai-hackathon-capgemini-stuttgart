@@ -4,8 +4,13 @@ import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier
 from sklearn.base import clone
+from sklearn.compose import ColumnTransformer, make_column_selector
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.impute import SimpleImputer
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OrdinalEncoder
+from sklearn.tree import DecisionTreeClassifier
 
 from automl_runtime.preprocessing import PrepareFeatures
 from orchestrator.config import CV_FOLDS, SEED
@@ -14,10 +19,19 @@ from orchestrator.tools.evaluate import baseline_models, classification_scores, 
 
 def build_model(plan, model_spec):
     transforms = {column: spec["transform"] for column, spec in plan["columns"].items()}
-    return Pipeline([
-        ("features", PrepareFeatures(transforms, plan.get("derived"))),
-        ("classifier", LGBMClassifier(**model_spec["params"])),
-    ])
+    steps = [("features", PrepareFeatures(transforms, plan.get("derived")))]
+    family = model_spec["family"]
+    if family == "lightgbm":
+        classifier = LGBMClassifier(**model_spec["params"])
+    else:
+        steps.append(("encoding", ColumnTransformer(
+            [("categories", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1,
+                                           encoded_missing_value=-1), make_column_selector(dtype_include="category"))],
+            remainder=SimpleImputer(strategy="constant", fill_value=-1),
+        )))
+        estimator = HistGradientBoostingClassifier if family == "hist_gradient_boosting" else DecisionTreeClassifier
+        classifier = estimator(**model_spec["params"])
+    return Pipeline([*steps, ("classifier", classifier)])
 
 
 def cross_validate(features, labels, profile, plan, model_spec, mode):
@@ -34,8 +48,9 @@ def cross_validate(features, labels, profile, plan, model_spec, mode):
         splits = splits[:1]
 
     baseline_features, baselines = baseline_models(features, profile, identifier)
+    candidate = model_spec["family"]
     models = {
-        "lightgbm": (build_model(plan, model_spec), features),
+        candidate: (build_model(plan, model_spec), features),
         **{name: (model, baseline_features) for name, model in baselines.items()},
     }
     metrics = {
@@ -43,6 +58,8 @@ def cross_validate(features, labels, profile, plan, model_spec, mode):
         "splitter": "StratifiedGroupKFold",
         "n_splits": n_splits,
         "folds_evaluated": len(splits),
+        "candidate": candidate,
+        "candidate_imbalance": model_spec["imbalance"],
         "models": {},
     }
     validation_indices = np.sort(np.concatenate([test for _, test in splits]))
@@ -56,7 +73,7 @@ def cross_validate(features, labels, profile, plan, model_spec, mode):
             estimator = clone(model).fit(model_features.iloc[train], labels.iloc[train])
             validation_features = model_features.iloc[validation]
             truth = labels.iloc[validation]
-            if name == "lightgbm":
+            if name == candidate:
                 probabilities = estimator.predict_proba(validation_features)
                 classes = estimator.classes_
                 predictions = classes[probabilities.argmax(axis=1)]

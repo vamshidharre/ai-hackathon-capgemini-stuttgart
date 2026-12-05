@@ -18,3 +18,9 @@ PROFILER = object_schema(
     )},
     suspected_leakage={"type": "array", "items": object_schema(column=TEXT, reason=TEXT)},
 )
+
+FAMILY = {"type": "string", "enum": ["lgbm", "hgb", "dt"]}
+MODELER = object_schema(
+    family=FAMILY, imbalance={"type": "string", "enum": ["balanced", "none"]},
+    tune={"type": "boolean", "enum": [False]}, reason=TEXT,
+)

@@ -3,11 +3,12 @@
 from datetime import date
 
 from orchestrator.config import DEMO_PARAMS, LIGHTGBM_PARAMS, MIN_GATE_SUPPORT
-from orchestrator.schemas import PROFILER
+from orchestrator.schemas import MODELER, PROFILER
 
 PRIMARY_TRANSFORMS = {"drop", "categorical", "date_to_days"}
 DERIVED_ARITY = {"missing_indicator": 1, "date_diff": 2, "date_in_window": 3,
                  "sentinel_flag": 2, "equals": 2}
+MODEL_FAMILIES = {"lgbm": "lightgbm", "hgb": "hist_gradient_boosting", "dt": "candidate_tree"}
 
 
 def fallback_profile(profile):
@@ -116,11 +117,28 @@ def profiler_agent(profile, ask=None, dictionary=""):
     return plan
 
 
-def modeler_agent(request):
-    params = LIGHTGBM_PARAMS.copy()
-    if request["mode"] == "demo":
-        params.update(DEMO_PARAMS)
-    return {"agent": "fallback", "family": "lightgbm", "params": params}
+def model_spec(mode, family="lgbm", imbalance="balanced", agent="fallback",
+               reason="Balanced LightGBM is the fixed fallback for macro-F1"):
+    weight = "balanced" if imbalance == "balanced" else None
+    if family == "lgbm":
+        params = {**LIGHTGBM_PARAMS, "class_weight": weight}
+        if mode == "demo":
+            params.update(DEMO_PARAMS)
+    elif family == "hgb":
+        params = {"class_weight": weight, "early_stopping": False, "random_state": 0}
+    else:
+        params = {"class_weight": weight, "max_depth": 20, "random_state": 42}
+    return {
+        "agent": agent, "family": MODEL_FAMILIES[family], "params": params,
+        "imbalance": imbalance, "tune": False, "reason": reason,
+    }
+
+
+def modeler_agent(request, ask=None):
+    reply = ask("modeler", request, MODELER) if ask else None
+    if reply and reply["reason"].strip():
+        return model_spec(request["mode"], reply["family"], reply["imbalance"], "llm", reply["reason"])
+    return model_spec(request["mode"])
 
 
 def evaluator_agent(metrics):
@@ -186,9 +204,11 @@ def validate_feature_plan(plan, profile):
 def validate_model_spec(spec):
     if (
         not isinstance(spec["agent"], str)
-        or spec["family"] != "lightgbm"
+        or spec["family"] not in MODEL_FAMILIES.values()
         or not isinstance(spec["params"], dict)
-        or spec["params"].get("class_weight") != "balanced"
+        or spec["params"].get("class_weight") not in {"balanced", None}
+        or spec["tune"] is not False
+        or not spec["reason"].strip()
     ):
         raise ValueError("Invalid model specification from modeler")
 
