@@ -81,6 +81,18 @@ Finished runs can be re-opened from the sidebar (backup if a live run is not pos
 labeled rows): the model is retrained on old + new rows and a before/after table compares both runs on the same test
 rows (demo dataset: hold-out macro-F1 0.834 at 25 % → 0.910 at 50 %).
 
+### Second engine: the `main` branch pipeline (for comparison)
+
+`engines/main_branch/` is an **unchanged copy** of the `main` branch (`orchestrator`, its own `automl_runtime`,
+docs, deck, saved submissions). It runs as its own process with that folder as working directory, so nothing mixes
+with our code, and `main` itself is never modified. In the UI choose **Engine → Main branch** and run it on the same
+dataset; the tab **Engine comparison** puts both side by side (duplicate-aware CV of both, DecisionTree on the same
+folds, hold-out with true labels on test-bed datasets, runtime, LLM). Its agents use OpenRouter only
+(`OPENROUTER_API_KEY` in `.env`); without that key they run as deterministic fallbacks. CLI equivalent:
+```bash
+cd engines/main_branch && python -m orchestrator.main --data ../../data/data/train.csv --target contact --test ../../data/data/test_features.csv --mode full --no-llm
+```
+
 ### Run on the case data
 
 ```bash

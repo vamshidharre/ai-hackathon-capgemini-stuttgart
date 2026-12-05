@@ -3,7 +3,11 @@
 Recipe (IMPLEMENTATION_PLAN.md §5, decisions D3, D8-D14):
   * AutoFeatures is fitted once on all training rows (label-free, so allowed for CV); every model sees the same Xf.
   * Baselines Dummy(prior) and DecisionTree(depth 20, balanced) run on the SAME folds -> honest comparison.
-  * lgbm_p1 (class_weight=balanced) and lgbm_p2 (sqrt-balanced sample weights, min_child_weight=1).
+  * Default pair: lgbm_p2 (sqrt-balanced sample weights, 200 trees) + lgbm_p1 (balanced, 540 regularised trees).
+    Budget fallback: if p1 does not fit the remaining budget, lgbm_p3 (p2's trees with fully balanced weights,
+    ~1/3 of p1's cost) takes its place instead of dropping the second model. Measured 16:30: on the case data p3 is
+    as good as p1 (strict 0.9090 vs 0.9108, bal.acc 0.9199 vs 0.9172, dup-aware 0.9570 vs 0.9577) but on small /
+    messy data p1 is clearly better (messy_leak hold-out 0.917 vs 0.846), so p1 stays the default.
     No native categoricals (integer codes + frequency), no Optuna, no early stopping by default.
   * Guard D9: reject a candidate that is not clearly better than Dummy or predicts < 50 % of the classes;
     one retry with min_child_weight=1 and half the learning rate (fixes the measured LightGBM collapse).
@@ -42,9 +46,13 @@ PRESETS: dict[str, dict] = {
                     class_weight="balanced"),
     # sqrt-balanced sample weights (set in fit); min_child_weight=1 prevents the rare-class hessian collapse
     "lgbm_p2": dict(n_estimators=200, learning_rate=0.1, num_leaves=31, min_child_weight=1.0),
+    # same trees, fully balanced sample weights (set in fit): the cheap diversity partner of p2
+    "lgbm_p3": dict(n_estimators=200, learning_rate=0.1, num_leaves=31, min_child_weight=1.0),
 }
-# relative cost per fold vs lgbm_p2 (measured: case 290 s vs 73 s per 5 folds, messy 6.5 s vs 2.2 s)
-REL_COST = {"lgbm_p2": 1.0, "lgbm_p1": 3.5}
+# sample-weight power per preset: 0.5 = sqrt-balanced, 1.0 = balanced, None = class_weight in params / none
+WEIGHT_POWER = {"lgbm_p2": 0.5, "lgbm_p3": 1.0}
+# relative cost per fold vs lgbm_p2 (measured: case 290 s vs 73 s per 5 folds, messy 6.5 s vs 2.2 s; p3 70 s vs 64 s)
+REL_COST = {"lgbm_p2": 1.0, "lgbm_p1": 3.5, "lgbm_p3": 1.1}
 PACKAGE_RESERVE_S = 30.0
 
 
@@ -101,9 +109,9 @@ def score(m: Metrics) -> float:
     return 0.5 * m.macro_f1 + 0.5 * m.balanced_accuracy
 
 
-def sqrt_balanced_weights(y: np.ndarray) -> np.ndarray:
+def sqrt_balanced_weights(y: np.ndarray, power: float = 0.5) -> np.ndarray:
     counts = np.bincount(y).astype("float64")
-    w = (len(y) / (len(counts) * np.maximum(counts, 1))) ** 0.5
+    w = (len(y) / (len(counts) * np.maximum(counts, 1))) ** power
     return w[y]
 
 
@@ -119,8 +127,8 @@ def build_estimator(name: str, seed: int, threads: int, retry: bool = False):
 
 def fit_estimator(name: str, Xf: np.ndarray, y: np.ndarray, seed: int, threads: int, retry: bool = False):
     est = build_estimator(name, seed, threads, retry)
-    if name == "lgbm_p2":
-        est.fit(Xf, y, sample_weight=sqrt_balanced_weights(y))
+    if WEIGHT_POWER.get(name) is not None:
+        est.fit(Xf, y, sample_weight=sqrt_balanced_weights(y, WEIGHT_POWER[name]))
     else:
         est.fit(Xf, y)
     return est
@@ -167,6 +175,9 @@ def candidate_order(strategy: Strategy) -> list[str]:
     return {"both": ["lgbm_p2", "lgbm_p1"], "balanced": ["lgbm_p1"], "sqrt": ["lgbm_p2"]}[strategy.imbalance]
 
 
+BUDGET_FALLBACK = {"lgbm_p1": "lgbm_p3"}   # cheaper stand-in when the preferred candidate does not fit the budget
+
+
 def train(data: TrainData, strategy: Strategy, budget: Budget, run_dir: Path, seed: int, n_jobs: int,
           log: Callable[..., None] = lambda *a, **k: None) -> tuple[TrainResult, TrainArtifacts]:
     """Never raises for a single failing candidate; raises NoModelError only if nothing beats Dummy."""
@@ -206,13 +217,19 @@ def train(data: TrainData, strategy: Strategy, budget: Budget, run_dir: Path, se
     deadline = lambda: budget.remaining_for("train") - PACKAGE_RESERVE_S <= 0  # noqa: E731
     for i, name in enumerate(candidate_order(strategy)):
         if i > 0 and p2_fold_s is not None:
-            est = REL_COST[name] * p2_fold_s * len(splits)                 # CV of this candidate
-            refit = 1.25 * p2_fold_s * sum(REL_COST[n] for n in [*oofs, name])
-            if est + refit + PACKAGE_RESERVE_S > budget.remaining_for("train"):
-                cands.append(_failed(name, "skipped_budget", f"needs ~{est + refit:.0f}s, "
-                                     f"{budget.remaining_for('train'):.0f}s left"))
-                log("budget", name=name, decision="skip", est_s=round(est + refit), left_s=round(budget.remaining()))
-                continue
+            def need(n: str) -> float:      # CV of this candidate + refit of all members + packaging reserve
+                return (REL_COST[n] * p2_fold_s * len(splits)
+                        + 1.25 * p2_fold_s * sum(REL_COST[m] for m in [*oofs, n]) + PACKAGE_RESERVE_S)
+            if need(name) > budget.remaining_for("train"):
+                alt = BUDGET_FALLBACK.get(name)
+                cands.append(_failed(name, "skipped_budget", f"needs ~{need(name):.0f}s, "
+                                     f"{budget.remaining_for('train'):.0f}s left"
+                                     + (f"; using {alt} instead" if alt else "")))
+                log("budget", name=name, decision="skip", est_s=round(need(name)), left_s=round(budget.remaining()),
+                    fallback=alt)
+                if not alt or need(alt) > budget.remaining_for("train"):
+                    continue
+                name = alt
         for retry in (False, True):
             try:
                 fit = lambda X, y, n=name, r=retry: fit_estimator(n, X, y, seed, threads, r)  # noqa: E731

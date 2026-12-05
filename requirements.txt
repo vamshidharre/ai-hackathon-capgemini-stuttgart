@@ -11,3 +11,5 @@ httpx>=0.27
 pytest>=8
 matplotlib>=3.8   # pitch figures only (scripts/make_figures.py)
 streamlit>=1.40   # live demo UI (ui/app.py)
+python-dotenv>=1.0   # engines/main_branch (main pipeline copy)
+jsonschema>=4.20     # engines/main_branch

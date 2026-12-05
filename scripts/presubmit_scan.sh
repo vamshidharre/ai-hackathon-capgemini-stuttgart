@@ -9,7 +9,7 @@ if echo "$files" | xargs -r grep -nEI \
    -e '(api[_-]?key|secret|token)["'"'"' ]*[:=] *["'"'"'][A-Za-z0-9_\-]{16,}' 2>/dev/null; then
   echo "SECRET-LIKE STRING FOUND"; fail=1; fi
 # 2) forbidden files
-if echo "$files" | grep -v '\.env\.example$' | grep -nE '(^|/)\.env($|\.)|\.joblib$|\.pkl$|(^|/)(data|runs|output)/|train\.csv|test_features\.csv'; then
+if echo "$files" | grep -v '\.env\.example$' | grep -v '^engines/main_branch/tests/data/gauntlet\.csv$' | grep -nE '(^|/)\.env($|\.)|\.joblib$|\.pkl$|(^|/)(data|runs|output)/|train\.csv|test_features\.csv'; then
   echo "FORBIDDEN FILE TRACKED"; fail=1; fi
 # 3) large files (> 1 MB)
 for f in $files; do [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 1048576 ] && { echo "LARGE FILE: $f"; fail=1; }; done

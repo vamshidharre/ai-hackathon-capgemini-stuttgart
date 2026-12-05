@@ -20,6 +20,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+import main_engine
+
 REPO = Path(__file__).resolve().parents[1]
 RUNS = REPO / "runs"
 UPLOADS = REPO / "ui_uploads"
@@ -134,7 +136,8 @@ def pretty(e: dict) -> str | None:
         if n == "baselines":
             return f"{t} baselines on identical folds: Dummy {d['dummy']:.3f} · DecisionTree {d['dtree']:.3f}"
         if n and n.startswith("cv_"):
-            kind = {"cv_lgbm_p1": "LightGBM P1 (balanced)", "cv_lgbm_p2": "LightGBM P2 (sqrt-balanced)"}.get(n, n)
+            kind = {"cv_lgbm_p1": "LightGBM P1 (balanced, 540 trees)", "cv_lgbm_p2": "LightGBM P2 (sqrt-balanced)",
+                    "cv_lgbm_p3": "LightGBM P3 (balanced)"}.get(n, n)
             g = "" if d.get("guard") == "ok" else f" — rejected: {d.get('guard')}"
             return f"{t} {kind}: macro-F1 {d['macro_f1']:.3f}, bal.acc {d['bal_acc']:.3f} ({d['seconds']:.0f} s){g}"
         if n == "ensemble":
@@ -156,6 +159,23 @@ def pretty(e: dict) -> str | None:
     if ev == "error":
         return f"{t} ERROR — see raw log"
     return None
+
+
+def holdout_from(test_path, pred_path) -> dict | None:
+    """Score a prediction CSV (id, label) against benchmarks' test_labels.csv next to the test file, if present."""
+    if not test_path or not pred_path:
+        return None
+    lab = Path(test_path).parent / "test_labels.csv"
+    if not lab.is_file() or not Path(pred_path).is_file():
+        return None
+    from sklearn.metrics import balanced_accuracy_score, f1_score
+    t, p_ = pd.read_csv(lab, dtype=str), pd.read_csv(pred_path, dtype=str)
+    j = t.merge(p_, left_on=t.columns[0], right_on=p_.columns[0], suffixes=("_true", "_pred"))
+    if j.empty:
+        return None
+    yt, yp = j[t.columns[1] + "_true"], j[p_.columns[1] + "_pred"]
+    return {"macro_f1": float(f1_score(yt, yp, average="macro")), "balanced_accuracy": float(balanced_accuracy_score(yt, yp)),
+            "n": len(j)}
 
 
 def holdout_score(run_dir: Path) -> dict | None:
@@ -215,8 +235,11 @@ def render_results(run_dir: Path) -> None:
     st.caption(f"CV: `{cv['scheme']}` · model: {m['model_summary']} · {m['n_model_inputs']} engineered inputs · "
                f"{m['data']['n_rows']:,} rows · {len(m['classes'])} classes")
 
-    t1, tl, t2, t3, t4, t5 = st.tabs(["Quality", "Learning curve", "Agents & decisions", "Data profile",
-                                      "Generated project", "Raw log"])
+    t1, tl, te, t2, t3, t4, t5 = st.tabs(["Quality", "Learning curve", "Engine comparison", "Agents & decisions",
+                                          "Data profile", "Generated project", "Raw log"])
+    with te:
+        cfg_ = read_json(run_dir / "config.json") or {}
+        engine_comparison(_norm(cfg_.get("train")), _norm(cfg_.get("test")))
     with tl:
         learning_curve_section(run_dir)
     with t1:
@@ -402,6 +425,7 @@ def launch_run(spec: dict, mode_args: list[str], n_jobs: int, budget: int, linea
     if run_dir.is_dir():
         (run_dir / "ui_lineage.json").write_text(json.dumps(lineage, indent=1), encoding="utf-8")
     st.session_state["current_run"] = str(run_dir)
+    st.session_state.pop("current_main", None)
     return run_dir
 
 
@@ -564,6 +588,125 @@ def learning_curve_section(run_dir: Path, with_button: bool = True) -> None:
                    "'Add data & retrain' — the curve grows with every step.")
 
 
+def ours_summary(rd: Path) -> dict | None:
+    m, summ, cost = read_json(rd / "metrics.json"), read_json(rd / "run_summary.json"), read_json(rd / "cost.json")
+    if not m or not summ:
+        return None
+    b = {x["name"]: x["macro_f1"] for x in m["baselines"]}
+    cfg = read_json(rd / "config.json") or {}
+    return {"engine": "ours (automl, this branch)", "run": rd.name, "model": m["model_summary"],
+            "cv_scheme": m["cv"]["scheme"], "macro_f1": m["cv"]["macro_f1"],
+            "dup_aware": m["cv"].get("dup_aware_macro_f1"), "dtree": b.get("decision_tree_d20"),
+            "dummy": b.get("dummy_prior"), "runtime_s": summ["wall_seconds"],
+            "llm": {"none": "off"}.get(cfg.get("llm_provider"), cfg.get("llm_provider")),
+            "llm_calls": (cost or {}).get("llm", {}).get("calls", 0), "llm_usd": (cost or {}).get("llm", {}).get("usd", 0.0),
+            "holdout": holdout_score(rd), "train": _norm(cfg.get("train")), "test": _norm(cfg.get("test"))}
+
+
+def latest_pair(train: str | None, test: str | None) -> tuple[dict | None, dict | None]:
+    ours = None
+    for rd in sorted((p for p in RUNS.glob("*") if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True):
+        cfg = read_json(rd / "config.json") or {}
+        if _norm(cfg.get("train")) == train and _norm(cfg.get("test")) == test and (rd / "metrics.json").is_file():
+            ours = ours_summary(rd)
+            break
+    main = None
+    for rec in main_engine.records():
+        if _norm(rec.get("train")) == train and _norm(rec.get("test")) == test:
+            s_ = main_engine.load(rec)
+            if s_ and s_.get("macro_f1") is not None:
+                s_["holdout"] = holdout_from(rec.get("test"), s_.get("predictions"))
+                s_["llm"] = rec.get("llm")
+                main = s_
+                break
+    return ours, main
+
+
+def engine_comparison(train: str | None, test: str | None) -> None:
+    ours, main = latest_pair(train, test)
+    st.markdown("**Same data, two engines** — the latest finished run of each engine on exactly this training file"
+                + (" and test file." if test else "."))
+    if not ours or not main:
+        missing = "our engine" if not ours else "the main-branch engine"
+        st.info(f"No finished run of {missing} on this data yet. Choose it under **Engine** in the sidebar and run.")
+    rows = []
+    def add(label, fo, fm, fmt="{:.4f}"):
+        g = lambda d, f: (fmt.format(f(d)) if d and f(d) is not None else "–")  # noqa: E731
+        rows.append({"": label, "ours (automl)": g(ours, fo), "main branch (orchestrator)": g(main, fm)})
+    add("Model", lambda d: d["model"], lambda d: d["model"], "{}")
+    add("CV scheme of the headline score", lambda d: d["cv_scheme"], lambda d: d["cv_scheme"], "{}")
+    add("Headline CV macro-F1", lambda d: d["macro_f1"], lambda d: d["macro_f1"])
+    add("Duplicate-aware CV macro-F1 (comparable)", lambda d: d.get("dup_aware"), lambda d: d["macro_f1"])
+    add("DecisionTree on the same folds", lambda d: d["dtree"], lambda d: d["dtree"])
+    add("Hold-out macro-F1, true labels (apples to apples)", lambda d: (d.get("holdout") or {}).get("macro_f1"),
+        lambda d: (d.get("holdout") or {}).get("macro_f1"))
+    add("Runtime (s)", lambda d: d["runtime_s"], lambda d: d["runtime_s"], "{:.0f}")
+    add("LLM", lambda d: f"{d['llm']} · {d['llm_calls']} calls", lambda d: f"{d['llm']} · {d['llm_calls']} calls", "{}")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.caption("Our headline uses the stricter split-signature CV when a test file reveals entity groups; the "
+               "main branch groups exact duplicate rows. Compare the duplicate-aware row with the main-branch "
+               "headline, and the hold-out row whenever true labels exist (test-bed datasets).")
+
+
+def run_main_live(spec: dict, use_llm: bool, n_jobs: int, source: str | None, frac: float) -> dict:
+    r = main_engine.MainRun(Path(spec["train"]), spec.get("target"), Path(spec["test"]) if spec.get("test") else None,
+                            use_llm, n_jobs, source=source, fraction=frac)
+    st.markdown("##### Command (exactly what runs — main-branch pipeline, unchanged copy)")
+    st.code(r.display_cmd(), language="bash")
+    if not use_llm or r.record["llm"] == "off":
+        st.caption("Main-branch agents use OpenRouter only; without an OpenRouter key they run as deterministic fallbacks.")
+    timer, box = st.empty(), st.empty()
+    t0 = time.perf_counter()
+    while True:
+        done = r.done()
+        timer.caption(f"⏱ {time.perf_counter() - t0:.0f} s elapsed" + ("" if done else " — running"))
+        box.code("\n".join(r.lines[-22:]) or "starting …", language=None)
+        if done:
+            break
+        time.sleep(0.7)
+    rec = r.finish()
+    st.session_state["current_main"] = rec["id"]
+    st.session_state.pop("current_run", None)
+    return rec
+
+
+def show_main(rec: dict) -> None:
+    s_ = main_engine.load(rec)
+    st.markdown(f"##### Main-branch run `{rec['id']}`")
+    if not s_:
+        st.error(f"This run has no result (exit {rec.get('exit_code')}).")
+        return
+    if s_.get("status") != "passed":
+        st.error(f"Run status: {s_.get('status')} — {s_.get('error')}")
+    ho = holdout_from(rec.get("test"), s_.get("predictions"))
+    c = st.columns(5)
+    c[0].metric("Grouped CV macro-F1", f"{s_['macro_f1']:.3f}" if s_["macro_f1"] is not None else "–",
+                f"{s_['macro_f1'] - s_['dtree']:+.3f} vs DecisionTree" if s_["macro_f1"] and s_["dtree"] else None)
+    c[1].metric("DecisionTree, same folds", f"{s_['dtree']:.3f}" if s_["dtree"] else "–")
+    c[2].metric("Hold-out, true labels", f"{ho['macro_f1']:.3f}" if ho else "–")
+    c[3].metric("Runtime", f"{s_['runtime_s']:.0f} s" if s_["runtime_s"] else "–")
+    c[4].metric(f"LLM · {s_['llm_calls']} calls", f"€{s_['llm_eur']:.4f}")
+    st.caption(f"Model: {s_['model']} · CV: `{s_['cv_scheme']}` · LLM: {rec.get('llm')}")
+    t1, t2, t3, t4 = st.tabs(["Engine comparison", "Models", "Agents & decisions", "Console"])
+    with t1:
+        engine_comparison(_norm(rec.get("train")), _norm(rec.get("test")))
+    with t2:
+        st.dataframe(pd.DataFrame([{"model": k, **{kk: (round(vv, 4) if vv is not None else None) for kk, vv in v.items()}}
+                                   for k, v in s_["models_table"].items()]), hide_index=True, use_container_width=True)
+    with t3:
+        for agent, e in s_["agents"].items():
+            st.markdown(f"**{agent}** — {e.get('mode')}" + (f" ({e['reason']})" if e.get("reason") else ""))
+        if s_["dropped"]:
+            st.dataframe(pd.DataFrame([{"column": k, "reason": v} for k, v in s_["dropped"].items()]), hide_index=True)
+        for r_ in s_["rounds"]:
+            st.caption(f"Round {r_.get('round', 0) + 1}: {r_.get('model')} ({r_.get('imbalance')}) macro-F1 "
+                       f"{r_.get('macro_f1', 0):.4f} → {r_.get('action')} ({r_.get('agent')})")
+    with t4:
+        st.caption(f"run log: `{rec.get('run_log')}` · project: `{rec.get('out')}`")
+        if s_.get("predictions"):
+            st.download_button("Download predictions.csv", Path(s_["predictions"]).read_bytes(), "predictions.csv")
+
+
 # --------------------------------------------------------------------------- page
 if st.session_state.pop("pick_reset", False):
     st.session_state["pick"] = "—"
@@ -609,7 +752,16 @@ def run_label(p: Path) -> str:
     return f"{ts} · {name}{share} · {f1} · {agent}"
 
 
+ENGINES = ["Ours — automl (this branch)", "Main branch — orchestrator (copied)"]
+
 with st.sidebar:
+    engine = st.radio("Engine", ENGINES if main_engine.available() else ENGINES[:1], horizontal=False,
+                      help="Run our pipeline or the main-branch pipeline (an unchanged copy in engines/main_branch) "
+                           "on the same data, then compare them in 'Engine comparison'.")
+    use_main = engine.startswith("Main")
+    if use_main:
+        st.caption("Main-branch agents run via OpenRouter only (key `OPENROUTER_API_KEY` in `.env`); "
+                   "otherwise deterministic fallbacks. Time limit is fixed by the main pipeline (full mode).")
     st.markdown("### ① Data")
     dsets = datasets()
     choice = st.selectbox("Dataset", list(dsets) + ["Upload your own CSV …"])
@@ -654,8 +806,19 @@ with st.sidebar:
     past = sorted([p for p in RUNS.glob("*") if p.is_dir() and (p / "run_summary.json").is_file()],
                   key=lambda p: p.stat().st_mtime, reverse=True)[:40]
     labels = {p.name: p for p in past}
-    pick = st.selectbox("Open a finished run (no recomputation)", ["—"] + list(labels), key="pick",
-                        format_func=lambda k: k if k == "—" else run_label(labels[k]))
+    mains = {f"main:{r['id']}": r for r in main_engine.records()[:20]}
+
+    def _lab(k: str) -> str:
+        if k == "—":
+            return k
+        if k.startswith("main:"):
+            r = mains[k]
+            s_ = main_engine.load(r)
+            f1 = f"F1 {s_['macro_f1']:.3f}" if s_ and s_.get("macro_f1") is not None else "no result"
+            return f"[main] {r['started'][11:16]} · {Path(r['train']).parent.name} · {f1}"
+        return run_label(labels[k])
+    pick = st.selectbox("Open a finished run (no recomputation)", ["—"] + list(labels) + list(mains), key="pick",
+                        format_func=_lab)
 
 
 def show_run(rd: Path) -> None:
@@ -707,11 +870,23 @@ elif go:
     frac = int(share.rstrip("%")) / 100
     full = Path(spec["train"])
     spec = {**spec, "train": subset_csv(full, frac), "target": target.strip() or spec.get("target")}
-    rd = launch_run(spec, LLM_MODES[mode], n_jobs, budget, {"source_train": str(full), "fraction": frac, "step": 0})
-    st.markdown("---")
-    render_results(rd)
+    if use_main:
+        rec = run_main_live(spec, prov == "openrouter", n_jobs, str(full), frac)
+        st.markdown("---")
+        show_main(rec)
+    else:
+        st.session_state.pop("current_main", None)
+        rd = launch_run(spec, LLM_MODES[mode], n_jobs, budget, {"source_train": str(full), "fraction": frac, "step": 0})
+        st.markdown("---")
+        render_results(rd)
+elif pick != "—" and pick.startswith("main:"):
+    show_main(mains[pick])
 elif pick != "—":
     show_run(labels[pick])
+elif st.session_state.get("current_main"):
+    rec = next((r for r in main_engine.records() if r["id"] == st.session_state["current_main"]), None)
+    if rec:
+        show_main(rec)
 elif st.session_state.get("current_run"):
     show_run(Path(st.session_state["current_run"]))
 else:
