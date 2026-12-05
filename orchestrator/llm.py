@@ -17,12 +17,20 @@ from orchestrator.config import (
 )
 
 PROMPTS = Path(__file__).with_name("prompts")
-MAX_OUTPUT = {"profiler": 1400, "modeler": 200, "evaluator": 400, "packager": 550}
+MAX_OUTPUT = {"profiler": 1400, "modeler": 200, "evaluator": 400, "packager": 800}
 SECRET_PATTERN = re.compile(r"\bsk-(?:[a-zA-Z0-9]+-)*[a-zA-Z0-9]{20,}\b")
 
 
 class AgentUnavailable(Exception):
     """The deterministic agent should handle this request."""
+
+
+class PermanentRequestError(AgentUnavailable):
+    """The run should stop issuing LLM requests."""
+
+
+class RestartWithoutLLM(Exception):
+    """Discard prior LLM decisions after a terminal provider error."""
 
 
 def load_key():
@@ -70,7 +78,7 @@ def payload_strings(payload):
         yield payload
 
 
-def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples, events):
+def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples, events, models=None):
     if not key:
         raise AgentUnavailable("OpenRouter credential unavailable")
     content = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -78,10 +86,12 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
         raise AgentUnavailable("Data residency guard refused a credential")
     check_residency("\n".join(payload_strings(payload)), samples)
     validator = Draft202012Validator(schema)
-    for model in (LLM_MODEL, LLM_MODEL, LLM_FALLBACK_MODEL):
+    for model in models or (LLM_MODEL, LLM_MODEL, LLM_FALLBACK_MODEL):
         usage = {}
         outcome = "invalid_response"
         result = None
+        permanent_error = None
+        retryable = False
         try:
             response = httpx.post(
                 f"{LLM_BASE_URL}/chat/completions",
@@ -92,9 +102,8 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": content},
                     ],
-                    "temperature": LLM_TEMPERATURE, "max_tokens": MAX_OUTPUT[agent_name],
+                    "temperature": LLM_TEMPERATURE, "max_tokens": MAX_OUTPUT.get(agent_name, 32),
                     "reasoning": {"enabled": False},
-                    "provider": {"require_parameters": True},
                     "usage": {"include": True},
                     "response_format": {
                         "type": "json_schema",
@@ -115,9 +124,22 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
             if validator.is_valid(candidate):
                 result, outcome = candidate, "valid"
         except httpx.HTTPStatusError as exc:
-            outcome = f"http_{exc.response.status_code}"
+            status = exc.response.status_code
+            outcome = f"http_{status}"
+            retryable = status == 429 or status >= 500
+            if 400 <= status < 500 and status != 429:
+                try:
+                    message = exc.response.json()["error"]["message"]
+                except (KeyError, TypeError, ValueError):
+                    message = exc.response.reason_phrase
+                message = SECRET_PATTERN.sub("[redacted]", str(message).replace(key, "[redacted]"))
+                permanent_error = f"HTTP {status} — {' '.join(message.split())[:300]}"
+        except httpx.TimeoutException:
+            outcome = "timeout"
+            retryable = True
         except httpx.RequestError:
             outcome = "transport_error"
+            retryable = False
         except (AgentUnavailable, AttributeError, IndexError, KeyError, TypeError, ValueError):
             pass
 
@@ -138,18 +160,32 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
             cost_usd=cost_usd, cost_eur=None if cost_usd is None else cost_usd / USD_PER_EUR,
             cost_source=source, outcome=outcome,
         )
-        events.append({"agent": agent_name, "model": model, "outcome": outcome})
+        event = {"agent": agent_name, "model": model, "outcome": outcome}
+        if permanent_error:
+            event["reason"] = permanent_error
+        events.append(event)
+        if permanent_error:
+            raise PermanentRequestError(permanent_error)
         if result is not None:
             return result
+        if not retryable:
+            raise AgentUnavailable(f"OpenRouter request stopped after {outcome}")
     raise AgentUnavailable("OpenRouter attempts exhausted")
 
 
-def agent_request(agent, payload, schema, *, key, cost, samples, events):
+def agent_request(agent, payload, schema, *, key, cost, samples, events, health):
     if not key:
+        return None
+    if health.get("llm_health") == "failed":
+        events.append({"agent": agent, "outcome": "fallback", "reason": health["llm_health_reason"]})
         return None
     try:
         prompt = (PROMPTS / f"{agent}.md").read_text(encoding="utf-8")
         return call_agent(agent, prompt, payload, schema, key=key, cost=cost, samples=samples, events=events)
     except AgentUnavailable as exc:
+        if isinstance(exc, PermanentRequestError):
+            health.update(llm_health="failed", llm_health_reason=str(exc))
         events.append({"agent": agent, "outcome": "fallback", "reason": str(exc)})
+        if isinstance(exc, PermanentRequestError) and any(event["outcome"] == "valid" for event in events):
+            raise RestartWithoutLLM from None
         return None

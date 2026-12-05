@@ -29,7 +29,7 @@ ACTIONS = ("switch_class_weights", "drop_columns", "treat_as_categorical",
            "increase_regularization", "fall_back_to", "accept")
 EVALUATOR = object_schema(
     diagnosis=TEXT, action={"type": "string", "enum": list(ACTIONS)},
-    columns=TEXT_LIST, family={"type": ["string", "null"], "enum": ["lgbm", "hgb", "dt", None]},
+    columns=TEXT_LIST, family={"type": "string", "enum": ["lgbm", "hgb", "dt", "none"]},
     reasons=TEXT_LIST,
 )
 

@@ -26,10 +26,11 @@ from orchestrator.agents import (
     validate_model_spec,
     validate_package,
 )
-from orchestrator.config import MODE_BUDGET_SECONDS
+from orchestrator.config import MIN_GATE_SUPPORT, MODE_BUDGET_SECONDS
 from orchestrator.cost import CostTracker
-from orchestrator.llm import agent_request, load_key, residency_samples
+from orchestrator.llm import RestartWithoutLLM, agent_request, load_key, residency_samples
 from orchestrator.tools.cross_validate import build_model, cross_validate
+from orchestrator.tools.evaluate import classes_pass_gate, reference_plan
 from orchestrator.tools.profile_table import profile_table
 from orchestrator.tools.render_project import metrics_table, render_project, write_json, write_project_report
 from orchestrator.tools.write_predictions import write_predictions
@@ -56,10 +57,7 @@ def run(args):
             log["stage_seconds"][name] = cost.stages[name]["wall_seconds"]
             write_json(log_path, log)
 
-    print(f"Run log: {log_path}", flush=True)
-    try:
-        key = None if args.no_llm else load_key()
-        log["llm_mode"] = "enabled" if key else ("disabled" if args.no_llm else "credential_missing")
+    def execute(key):
         with stage("profile"):
             table = pd.read_csv(args.data, low_memory=False)
             if table.empty or (args.target is not None and args.target not in table):
@@ -67,7 +65,7 @@ def run(args):
             dictionary = args.docs.read_text(encoding="utf-8-sig") if args.docs and key else ""
             ask = partial(
                 agent_request, key=key, cost=cost, samples=residency_samples(table, dictionary),
-                events=log["agent_events"],
+                events=log["agent_events"], health=log,
             ) if key else None
             profile = profile_table(table, args.target)
             plan = profiler_agent(profile, ask, dictionary)
@@ -85,6 +83,7 @@ def run(args):
                 raise ValueError("Training labels must be nonempty")
             write_json(run_dir / "profile.json", profile)
             validate_feature_plan(plan, profile)
+            write_json(run_dir / "proposed_feature_plan.json", plan)
             log["agents"]["profiler"] = plan["agent"]
 
             support = labels.value_counts()
@@ -136,13 +135,18 @@ def run(args):
             return scores, fitted, held_out, advice
 
         metrics, model, oof, decision = assess(plan, specification, 0)
+        reference_models = model.copy()
+        reference_oof = oof.copy()
         if decision["action"] != "accept":
             changed_plan, changed_spec = refine_candidate(plan, specification, decision, args.mode)
             if decision["action"] == "fall_back_to" and decision["family"] == "lgbm":
                 changed_plan = fallback_profile(profile)
             changes_model = any(changed_spec[key] != specification[key] for key in ("family", "params"))
             changes_features = any(changed_plan.get(key, {}) != plan.get(key, {}) for key in ("columns", "derived"))
-            if changes_model or changes_features:
+            family_codes = {"lightgbm": "lgbm", "candidate_tree": "dt", "hist_gradient_boosting": "hgb"}
+            repeats_failed_family = (not decision["gate_passed"] and decision["action"] == "fall_back_to"
+                                     and decision["family"] == family_codes[specification["family"]])
+            if (changes_model or changes_features) and not repeats_failed_family:
                 validate_feature_plan(changed_plan, profile)
                 validate_model_spec(changed_spec)
                 baseline_scores = {key: metrics["models"][key] for key in ("dummy", "decision_tree")}
@@ -154,45 +158,74 @@ def run(args):
             decision = {**decision, "action": "accept",
                         "reasons": [*decision["reasons"], "Retained a gate-passing candidate within the refinement limit."]}
         elif not decision["gate_passed"]:
-            fallback = model_spec(args.mode)
-            if specification["family"] != fallback["family"] or specification["params"] != fallback["params"]:
-                raise ValueError("Both evaluation rounds failed the hard gate; no candidate was promoted")
-            decision = {**decision, "action": "fall_back_to", "family": "lgbm",
-                        "reasons": [*decision["reasons"], "Packaged the fixed fallback with its failed gate recorded."]}
+            results = metrics["models"]
+            floor = results["decision_tree"]["macro_f1"]["mean"]
+            eligible = [name for name in ("decision_tree", "dummy")
+                        if classes_pass_gate(results[name], MIN_GATE_SUPPORT)
+                        and (name == "decision_tree" or results[name]["macro_f1"]["mean"] > floor)]
+            if not eligible:
+                raise ValueError("The evaluation gate rejected all measured models; no model was promoted")
+            winner = max(eligible, key=lambda name: results[name]["macro_f1"]["mean"])
+            metrics["rejected_candidate"] = metrics["candidate"]
+            metrics["candidate"], metrics["candidate_imbalance"] = winner, "none"
+            plan = reference_plan(profile, plan["id_column"])
+            specification = {"family": winner}
+            model, oof = reference_models, reference_oof
+            decision = {**decision, "action": "fall_back_to", "family": winner,
+                        "promoted_gate_passed": True,
+                        "reasons": [*decision["reasons"], f"Selected the best eligible same-fold baseline ({winner})."]}
         metrics["decision"] = decision
         metrics["refinement"] = log["evaluation_rounds"]
         log["metrics"] = metrics
         with stage("oof"):
-            oof.to_csv(run_dir / "oof_predictions.csv", index_label="source_index")
+            oof[metrics["candidate"]].to_csv(run_dir / "oof_predictions.csv", index_label="source_index")
         print(metrics_table(metrics), flush=True)
 
         if args.mode == "full":
             with stage("refit"):
-                model = build_model(plan, specification).fit(features, labels)
-        classifier = model.named_steps["classifier"]
+                fitted_model = build_model(plan, specification, features).fit(features, labels)
+        else:
+            fitted_model = model[metrics["candidate"]]
         if specification["family"] == "lightgbm":
-            cost.cpu_cores = classifier.booster_.params["num_threads"]
-        elif specification["family"] == "candidate_tree":
+            cost.cpu_cores = fitted_model.named_steps["classifier"].booster_.params["num_threads"]
+        elif specification["family"] in {"candidate_tree", "decision_tree", "dummy"}:
             cost.cpu_cores = 1
         out = args.out.resolve()
         if args.test is not None:
             with stage("predictions"):
                 out.mkdir(parents=True, exist_ok=True)
                 test = read_features_csv(args.test, plan)
-                log["predictions"] = write_predictions(out / "predictions.csv", model, test, plan)
+                log["predictions"] = write_predictions(out / "predictions.csv", fitted_model, test, plan)
                 print(f"Wrote {log['predictions']['rows']:,} predictions "
                       f"({log['predictions']['validator']} CSV validation).", flush=True)
         with stage("package"):
             package = packager_agent({**request, "plan": plan, "metrics": metrics, "cost": cost.snapshot()}, ask)
             validate_package(package)
             log["agents"]["packager"] = package["agent"]
-            render_project(out, model, plan)
+            render_project(out, fitted_model, plan)
         try:
             with stage("pytest"):
                 subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=out, check=True)
         finally:
             log["cost"] = cost.snapshot()
             write_project_report(out, plan, metrics, package, log["cost"])
+        return out
+
+    print(f"Run log: {log_path}", flush=True)
+    try:
+        key = None if args.no_llm else load_key()
+        log["llm_mode"] = "enabled" if key else ("disabled" if args.no_llm else "credential_missing")
+        log["llm_health"] = "ok" if key else log["llm_mode"]
+        try:
+            out = execute(key)
+        except RestartWithoutLLM:
+            log["discarded_llm_rounds"] = log["evaluation_rounds"]
+            log["evaluation_rounds"] = []
+            log["agents"] = {}
+            for name in tuple(cost.stages):
+                cost.stages[f"discarded_{name}"] = cost.stages.pop(name)
+                log["stage_seconds"][f"discarded_{name}"] = log["stage_seconds"].pop(name)
+            out = execute(None)
         log["status"] = "passed"
     except Exception as exc:
         log["status"] = "failed"
@@ -203,6 +236,25 @@ def run(args):
             log["cost"] = cost.snapshot()
         cost.close()
         log["wall_seconds"] = log["cost"]["wall_seconds"]
+        modes = log["agents"]
+        details = {}
+        for agent, mode in modes.items():
+            reasons = [event["reason"] for event in log["agent_events"]
+                       if event["agent"] == agent and event["outcome"] == "fallback"]
+            entry = {"mode": mode}
+            if mode == "fallback":
+                entry["reason"] = (log["llm_health_reason"] if log.get("llm_health") == "failed" else
+                                   reasons[-1] if reasons else
+                                   {"disabled": "Disabled by --no-llm", "credential_missing": "OpenRouter credential unavailable"}
+                                   .get(log["llm_mode"], "The LLM recommendation could not be used"))
+            details[agent] = entry
+        log["agent_summary"] = details
+        if log.get("llm_health") == "failed":
+            reason = log["llm_health_reason"]
+            print(f"WARNING: LLM agents did not run: {reason.rstrip('.')}. All decisions are deterministic fallbacks.", flush=True)
+        for agent, entry in details.items():
+            why = f" ({entry['reason']})" if "reason" in entry else ""
+            print(f"{agent}: {entry['mode']}{why}", flush=True)
         write_json(log_path, log)
     print(f"Completed {args.mode} mode in {log['wall_seconds']:.2f} s. Output: {out}", flush=True)
 

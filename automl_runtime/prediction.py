@@ -9,6 +9,10 @@ def read_features_csv(path, plan):
         for name, spec in plan["columns"].items()
         if spec["transform"] in {"categorical", "date_to_days"}
     }
+    dtypes.update({
+        name: "object" for name, spec in plan["columns"].items()
+        if spec["transform"] == "keep" and spec.get("textual")
+    })
     if plan["id_column"] is not None:
         dtypes[plan["id_column"]] = "string"
     return pd.read_csv(path, dtype=dtypes, low_memory=False)

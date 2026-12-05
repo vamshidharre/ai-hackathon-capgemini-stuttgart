@@ -52,9 +52,11 @@ def profiler_agent(profile, ask=None, dictionary=""):
     }
     for stats in compact.values():
         stats["missing_percent"] = round(stats["missing_percent"], 3)
+    fields = list(next(iter(compact.values()), {}))
     reply = ask("profiler", {
         "rows": profile["rows"], "target": profile["target"],
-        "columns": compact, "data_dictionary": dictionary,
+        "column_stat_fields": fields, "columns": {name: list(stats.values()) for name, stats in compact.items()},
+        "data_dictionary": dictionary,
     }, PROFILER) if ask else None
     if reply is None:
         return fallback_profile(profile)
@@ -198,11 +200,12 @@ def evaluator_agent(metrics, ask=None, plan=None, round_number=0):
     weighted = metrics.get("candidate_imbalance", "balanced") == "balanced"
     fallback_action = "accept" if passed else ("fall_back_to" if weighted else "switch_class_weights")
     fallback = {
-        "agent": "fallback", "action": fallback_action, "family": "lgbm" if fallback_action == "fall_back_to" else None,
+        "agent": "fallback", "action": fallback_action,
+        "family": "decision_tree" if fallback_action == "fall_back_to" else None,
         "gate_passed": passed, "columns": [], "reasons": reasons.copy(),
     }
     if not passed:
-        detail = "balanced LightGBM as the fallback" if weighted else "a retry with balanced class weights"
+        detail = "the best eligible measured baseline" if weighted else "a retry with balanced class weights"
         fallback["reasons"].append(f"Gate rejected the candidate and selected {detail}.")
     reply = ask("evaluator", {
         **metrics_summary(metrics), "gate_passed": passed, "round": round_number,
@@ -213,10 +216,11 @@ def evaluator_agent(metrics, ask=None, plan=None, round_number=0):
     if not reply or not reply["diagnosis"].strip() or not any(reason.strip() for reason in reply["reasons"]):
         return fallback
     action = reply["action"]
+    family = reply["family"] if reply["family"] in MODEL_FAMILIES else None
     if action == "accept" and not passed:
         return {**fallback, "agent": "llm", "suggested_action": action,
                 "reasons": [*fallback["reasons"], "Python overrode the LLM's accept recommendation.", reply["diagnosis"]]}
-    if action == "fall_back_to" and reply["family"] is None:
+    if action == "fall_back_to" and family is None:
         return {**fallback, "reasons": [*fallback["reasons"], "Ignored fallback suggestion without a model family."]}
     columns = [
         column for column in dict.fromkeys(reply["columns"])
@@ -229,7 +233,7 @@ def evaluator_agent(metrics, ask=None, plan=None, round_number=0):
         if not columns:
             return {**fallback, "reasons": [*fallback["reasons"], *reasons[-2:]]}
     return {
-        "agent": "llm", "action": action, "family": reply["family"], "gate_passed": passed,
+        "agent": "llm", "action": action, "family": family, "gate_passed": passed,
         "columns": columns, "reasons": reasons, "diagnosis": reply["diagnosis"],
     }
 
@@ -241,7 +245,7 @@ def refine_candidate(plan, spec, decision, mode):
         imbalance = "balanced" if spec["imbalance"] == "none" else "none"
         new_spec["imbalance"] = imbalance
         new_spec["params"]["class_weight"] = "balanced" if imbalance == "balanced" else None
-    elif action == "fall_back_to":
+    elif action == "fall_back_to" and decision["family"] in MODEL_FAMILIES:
         new_spec = model_spec(mode, decision["family"])
     elif action == "increase_regularization":
         parameter, increment = {
@@ -326,7 +330,7 @@ def validate_decision(decision):
     if (
         not isinstance(decision["agent"], str)
         or decision["action"] not in ACTIONS
-        or decision["family"] not in {*MODEL_FAMILIES, None}
+        or decision["family"] not in {*MODEL_FAMILIES, "decision_tree", "dummy", None}
         or (decision["action"] == "accept" and not decision["gate_passed"])
         or not isinstance(decision["reasons"], list)
         or not decision["reasons"]

@@ -4,21 +4,28 @@ import numpy as np
 from sklearn.dummy import DummyClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 
-from automl_runtime.preprocessing import dates_to_days
+from automl_runtime.preprocessing import PrepareFeatures
 from baseline.baseline_model import build_pipeline as build_official_tree
 
 METRIC_KEYS = ("macro_f1", "balanced_accuracy", "weighted_f1", "accuracy", "macro_fpr")
 
 
-def baseline_models(features, profile, identifier):
-    baseline_features = features.drop(columns=[identifier]) if identifier is not None else features.copy()
-    for column in baseline_features:
-        if profile["columns"][column]["is_date"]:
-            baseline_features[column] = dates_to_days(baseline_features[column])
-    return baseline_features, {
-        "dummy": DummyClassifier(strategy="most_frequent"),
-        "decision_tree": build_official_tree(baseline_features),
+def reference_plan(profile, identifier):
+    return {
+        "agent": "fallback", "target": profile["target"], "id_column": identifier,
+        "columns": {
+            column: ({"transform": "drop", "reason": "Exclude the record identifier"}
+                     if column == identifier else
+                     {"transform": "date_to_days" if info["is_date"] else "keep", "textual": info["textual"],
+                      "reason": "Official baseline preprocessing"})
+            for column, info in profile["columns"].items()
+        },
     }
+
+
+def classes_pass_gate(model, min_support):
+    return all(stats["f1"] > 0 or stats["train_support"] < min_support
+               for stats in model["per_class"].values())
 
 
 def classification_scores(truth, predicted):

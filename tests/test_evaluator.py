@@ -25,7 +25,8 @@ def test_gate_rejects_a_majority_only_candidate():
     assert any("<= DecisionTree" in reason for reason in decision["reasons"])
     assert any("Zero F1 rule failed" in reason and "rare" in reason for reason in decision["reasons"])
     assert any("rare (F1 0.0000, OOF support 4)" in reason for reason in decision["reasons"])
-    assert any("balanced LightGBM" in reason for reason in decision["reasons"])
+    assert decision["family"] == "decision_tree"
+    assert any("eligible measured baseline" in reason for reason in decision["reasons"])
 
     def wrongly_accept(name, payload, schema):
         assert name == "evaluator" and not payload["gate_passed"]

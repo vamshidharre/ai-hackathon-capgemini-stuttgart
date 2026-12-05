@@ -61,7 +61,7 @@ def render_project(out, model, plan):
         transform = plan["columns"][column]["transform"]
         if transform == "date_to_days":
             sample[column] = ["2000-01-01", "2000-01-02", "2099-12-31"]
-        elif transform == "categorical":
+        elif transform == "categorical" or plan["columns"][column].get("textual"):
             sample[column] = ["sample-a", "sample-b", "sample-c"]
         else:
             sample[column] = [0.0, 1.0, 2.0]

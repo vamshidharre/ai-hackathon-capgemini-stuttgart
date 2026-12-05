@@ -48,7 +48,7 @@ class CostTracker:
             }
 
     def record_llm(self, agent, *, model, tokens_in, tokens_out, cost_usd, cost_eur, cost_source, outcome):
-        usage = self.llm[agent]
+        usage = self.llm.setdefault(agent, {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_eur": 0.0})
         usage["calls"] += 1
         usage["tokens_in"] += tokens_in
         usage["tokens_out"] += tokens_out

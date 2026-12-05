@@ -51,9 +51,8 @@ def test_synthetic_walkthrough(tmp_path, no_llm):
     }
     plan = json.loads((out / "feature_plan.json").read_text(encoding="utf-8"))
     assert plan["id_column"] == "record_key"
-    assert plan["columns"]["constant_value"]["transform"] == "drop"
     assert plan["columns"]["event_date"]["transform"] == "date_to_days"
-    assert plan["columns"]["segment"]["transform"] == "categorical"
+    assert plan["columns"]["segment"]["textual"]
     predictions = pd.read_csv(out / "predictions.csv", dtype="string")
     assert predictions["record_key"].tolist() == ["001", "002", "003"]
     assert set(predictions["label"]) <= {"primary", "secondary", "rare"}
@@ -61,6 +60,10 @@ def test_synthetic_walkthrough(tmp_path, no_llm):
     assert metrics["n_splits"] == 5
     assert metrics["folds_evaluated"] == 5
     assert metrics["models"].keys() == {"lightgbm", "decision_tree", "dummy"}
+    assert metrics["models"]["lightgbm"]["macro_f1"]["mean"] < metrics["models"]["decision_tree"]["macro_f1"]["mean"]
+    assert metrics["candidate"] == "decision_tree"
+    assert metrics["decision"]["promoted_gate_passed"]
+    assert metrics["decision"]["family"] == "decision_tree"
     log_line = next(line for line in result.stdout.splitlines() if line.startswith("Run log: "))
     log_path = ROOT / log_line.removeprefix("Run log: ")
     run_log = json.loads(log_path.read_text(encoding="utf-8"))
