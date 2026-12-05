@@ -31,3 +31,4 @@ Thumbs.db
 data/
 output/
 !.env.example
+.pytest_cache/
