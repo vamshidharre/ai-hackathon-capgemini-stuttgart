@@ -25,3 +25,7 @@ mlruns/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Case data & outputs (keep local)
+data/
+output/
