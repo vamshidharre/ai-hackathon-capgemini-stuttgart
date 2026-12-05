@@ -20,7 +20,7 @@ from sklearn.metrics import balanced_accuracy_score, f1_score
 from benchmarks.testbed import load
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT = ["breast_cancer", "wine", "iris", "digits", "messy", "messy_leak"]
+DEFAULT = ["breast_cancer", "wine", "iris", "digits", "messy", "messy_leak", "messy_post"]
 
 
 def run_one(name: str, budget: int, llm: str, runs_dir: Path, out_dir: Path) -> dict:

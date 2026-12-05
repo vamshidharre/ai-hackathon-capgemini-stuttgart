@@ -2,8 +2,8 @@
 
 Preparation (before the pitch, in the repo root, venv active):
 ```bash
-python -m benchmarks.testbed 2>/dev/null; python -c "from benchmarks.testbed import load; [load(n) for n in ['messy','messy_leak']]"
-export DEMO=benchmarks/datasets/messy_leak
+python -c "from benchmarks.testbed import load; load('messy_post')"
+export DEMO=benchmarks/datasets/messy_post
 ```
 
 ## 1. Unseen, messy CSV → tested project (≈ 30 s)
@@ -11,7 +11,7 @@ export DEMO=benchmarks/datasets/messy_leak
 python -m automl run --train $DEMO/train.csv --test $DEMO/test_features.csv --budget 45 --llm mock
 ```
 Say while it runs: "No column names in the code. It detects the target, ids, dates in German format,
-codes with leading zeros, constant columns — and the strategist agent drops `leak_col` because of its name."
+codes with leading zeros, constant columns — and the strategist agent drops `final_assigned_team`: it is filled in only AFTER routing (empty at prediction time). Statistics alone miss it (single-column F1 0.46)."
 
 Show the last JSON line (status, macro-F1, project dir), then:
 ```bash

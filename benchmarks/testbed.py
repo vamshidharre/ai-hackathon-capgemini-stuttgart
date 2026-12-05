@@ -58,10 +58,11 @@ def load(name: str) -> Dataset:
         return _from_sklearn(name, skd.load_iris, add_id=True)
     if name == "digits":          # 10 classes, 64 numeric cols, int labels (not strings)
         return _from_sklearn(name, skd.load_digits, label_names=False, add_id=True)
-    if name in ("messy", "messy_leak"):
+    if name in ("messy", "messy_leak", "messy_post"):
         from benchmarks.make_messy import write_split
         out = ROOT / name
-        write_split(out, 4000, 0 if name == "messy" else 1, name == "messy_leak")
+        write_split(out, 4000, {"messy": 0, "messy_leak": 1, "messy_post": 2}[name], name == "messy_leak",
+                    with_post=name == "messy_post")
         return Dataset(name, out / "train.csv", out / "test_features.csv", out / "test_labels.csv",
                        "label", "record_uuid")
     raise KeyError(name)

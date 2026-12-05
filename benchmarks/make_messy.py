@@ -75,8 +75,17 @@ def make_messy(n_rows: int = 4000, seed: int = 0, with_leak: bool = False) -> pd
     return pd.concat([df, dup], ignore_index=True).sample(frac=1.0, random_state=seed).reset_index(drop=True)
 
 
-def write_split(out: Path, n_rows=4000, seed=0, with_leak=False, test_frac=0.2):
+def write_split(out: Path, n_rows=4000, seed=0, with_leak=False, test_frac=0.2, with_post=False):
+    """with_post: adds `final_assigned_team`, a POST-OUTCOME field (filled in after routing, 60 % agrees with the
+    label). It is present in train but empty in test (unknown at prediction time). Its single-column score is far
+    below the statistical leak threshold, so only its NAME reveals it -> demo for the strategist agent."""
     df = make_messy(n_rows, seed, with_leak)
+    if with_post:
+        rng0 = np.random.default_rng(seed + 7)
+        team = {lab: f"TEAM-{i:02d}" for i, lab in enumerate(LABELS)}
+        rnd = np.array([f"TEAM-{i:02d}" for i in rng0.integers(0, len(LABELS), len(df))], dtype=object)
+        df.insert(len(df.columns) - 1, "final_assigned_team",
+                  np.where(rng0.random(len(df)) < 0.6, df["label"].map(team).to_numpy(), rnd))
     rng = np.random.default_rng(seed + 1)
     is_test = np.zeros(len(df), bool)
     for _, idx in df.groupby("label").indices.items():  # stratified split, >=1 test row per class
@@ -84,7 +93,10 @@ def write_split(out: Path, n_rows=4000, seed=0, with_leak=False, test_frac=0.2):
         is_test[rng.choice(idx, n, replace=False)] = True
     out.mkdir(parents=True, exist_ok=True)
     df[~is_test].to_csv(out / "train.csv", index=False)
-    df[is_test].drop(columns=["label"]).to_csv(out / "test_features.csv", index=False)
+    test_x = df[is_test].drop(columns=["label"])
+    if with_post:
+        test_x["final_assigned_team"] = None        # not known yet when the prediction is needed
+    test_x.to_csv(out / "test_features.csv", index=False)
     df.loc[is_test, ["record_uuid", "label"]].to_csv(out / "test_labels.csv", index=False)
     return df
 
