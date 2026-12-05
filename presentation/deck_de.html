@@ -65,7 +65,9 @@
   </div>
   <p style="margin-top:1.2em">Die KI entscheidet. Python rechnet.</p>
   <p style="margin-top:0.6em">🔒 <b>Datenschutz:</b> Die KI bekommt nur Spaltennamen und Statistiken, keine Zeilen.</p>
+  <p class="muted" style="margin:0.15em 0 0.5em 1.6em; font-size:1.15em; line-height:1.4">Python liest die Tabelle lokal und schickt nur eine Zusammenfassung.<br>Ein Prüfschritt im Code blockiert jede Nachricht mit Datenzeilen.</p>
   <p>🛡️ <b>Ausfallsicher:</b> Ohne KI übernehmen feste Regeln. Trotzdem 0,96.</p>
+  <p class="muted" style="margin:0.15em 0 0.5em 1.6em; font-size:1.15em; line-height:1.4">Antwortet die KI nicht, zu spät oder unsinnig, nimmt der Agent eine feste Regel.<br>Ganz ohne KI getestet: Macro-F1 0,96.</p>
   <div class="note"><b>Sagen:</b> Die vier Agenten arbeiten wie ein kleines Datenteam. Die KI trifft die Entscheidungen, normales Python rechnet. So funktioniert der Datenschutz: Python liest die Tabelle lokal und schickt der KI nur eine Zusammenfassung, also Spaltennamen, Datentypen und Statistiken. Ein Prüfschritt im Code blockiert jede Nachricht, die Zeilen enthält. So funktioniert die Ausfallsicherheit: Antwortet die KI nicht, zu langsam oder unsinnig, nimmt jeder Agent eine feste Regel, zum Beispiel den bewährten Blend aus LightGBM und HistGB. Ganz ohne KI erreicht der Lauf trotzdem 0,96.</div>
 </section>
 
@@ -120,6 +122,7 @@
     <tr><td>Testtabelle mit verstecktem Leck</td><td>0,40</td><td>0,37</td></tr>
   </table>
   <p style="margin-top:1em">Gleicher Befehl. Keine Code-Änderung.</p>
+  <p class="muted">Getestet auf 4 Tabellen. Sehr große Daten und Zeitreihen noch nicht.</p>
   <div class="note"><b>Sagen:</b> Derselbe Befehl hat auf drei weiteren Tabellen ohne Code-Änderung funktioniert und jedes Mal die Referenzlösung geschlagen.</div>
 </section>
 
