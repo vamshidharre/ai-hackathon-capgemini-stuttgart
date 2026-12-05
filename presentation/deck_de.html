@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Agentic AutoML · Case 3 (Deutsch)</title>
+<style>
+  :root { --bg: #0f1b2d; --card: #16263d; --line: #2a3d57; --accent: #5bc0eb; --good: #7bd389; --text: #ffffff; --muted: #a9b6c8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
+  section { display: none; height: 100vh; padding: 7vh 9vw 10vh; }
+  section.active { display: flex; flex-direction: column; justify-content: center; }
+  .kicker { color: var(--accent); font-size: 1.05em; letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 0.6em; }
+  h1 { font-size: 3.6em; margin: 0 0 0.3em; line-height: 1.1; }
+  h2 { font-size: 2.4em; margin: 0 0 0.7em; line-height: 1.15; }
+  p { font-size: 1.5em; line-height: 1.5; margin: 0.25em 0; }
+  .muted { color: var(--muted); }
+  .accent { color: var(--accent); }
+  .good { color: var(--good); }
+  .grid { display: grid; gap: 1.2em; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1em 1.2em; }
+  .card .num { font-size: 2.6em; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .card .lbl { font-size: 1.15em; color: var(--muted); margin-top: 0.3em; }
+  .step { font-size: 1.25em; }
+  .step b { display: block; font-size: 1.15em; color: var(--accent); margin-bottom: 0.3em; }
+  table { font-size: 1.4em; border-collapse: collapse; margin-top: 0.3em; min-width: 60%; }
+  th { color: var(--muted); font-weight: 600; }
+  td, th { padding: 0.5em 1.1em; border-bottom: 1px solid var(--line); text-align: left; }
+  tr.ours td { color: var(--accent); font-weight: 700; }
+  video { max-height: 58vh; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; margin-top: 0.4em; }
+  .note { display: none; position: fixed; left: 0; right: 0; bottom: 0; background: #fff3c4; color: #222; font-size: 1.15em; padding: 0.8em 9vw; line-height: 1.45; }
+  body.notes .note { display: block; }
+  .footer { position: fixed; bottom: 2.2vh; right: 3vw; color: var(--muted); font-size: 0.95em; }
+  body.notes .footer { display: none; }
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    section { display: flex !important; flex-direction: column; justify-content: center; height: 720px; width: 1280px; page-break-after: always; break-after: page; font-size: 20px; padding: 60px 90px; }
+    .note, .footer, video { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+
+<!-- 1 TITEL -->
+<section class="active">
+  <p class="kicker">Capgemini Case 3 · Agentic AutoML</p>
+  <h1>Jede Tabelle rein.<br>Ein geprüftes Modell raus.</h1>
+  <p class="muted">Vier KI-Agenten. Ein Befehl. Etwa 3 Minuten.</p>
+  <p class="muted" style="margin-top:1.5em">Team MECB</p>
+  <div class="note"><b>Sagen:</b> Wir haben vier KI-Agenten gebaut, die aus jeder Tabelle ein geprüftes, sofort nutzbares Modell machen. Ein Befehl, etwa drei Minuten, ohne Data Scientist.</div>
+</section>
+
+<!-- 2 PROBLEM -->
+<section>
+  <p class="kicker">Das Problem</p>
+  <h2>Produkte an 16 Ansprechpartner verteilen</h2>
+  <p>Jedes Produkt muss zum richtigen Einkaufskontakt.</p>
+  <p>Die alte Regel-Engine ist ausgefallen.</p>
+  <p>Jede neue Tabelle braucht bisher einen Data Scientist.</p>
+  <div class="note"><b>Sagen:</b> Jedes Produkt geht an einen von 16 Kontakten. Die alten Regeln sind ausgefallen, und für jede Tabelle ein neues Modell zu bauen braucht einen Experten. Das haben wir automatisiert.</div>
+</section>
+
+<!-- 3 AGENTEN -->
+<section>
+  <p class="kicker">Unsere Lösung</p>
+  <h2>Vier Agenten, ein Befehl</h2>
+  <div class="grid g4">
+    <div class="card step"><b>1 Profiler</b>Liest die Daten, entfernt nutzlose oder riskante Spalten</div>
+    <div class="card step"><b>2 Modeler</b>Wählt das Modell</div>
+    <div class="card step"><b>3 Evaluator</b>Prüft es 5-mal, stoppt schlechte Modelle</div>
+    <div class="card step"><b>4 Packager</b>Baut ein getestetes Projekt</div>
+  </div>
+  <p style="margin-top:1.2em">Die KI entscheidet. Python rechnet.</p>
+  <p class="muted">Fällt die KI aus, übernehmen sichere Regeln. Die KI sieht nie Datenzeilen.</p>
+  <div class="note"><b>Sagen:</b> Die vier Agenten arbeiten wie ein kleines Datenteam. Die KI trifft die Entscheidungen, normales Python rechnet. Fällt die KI aus, laufen Ersatzregeln weiter. Keine Kundendaten gehen an die KI.</div>
+</section>
+
+<!-- 4 DEMO -->
+<section>
+  <p class="kicker">Live-Demo</p>
+  <h2>Der Evaluator erkennt ein kaputtes Modell</h2>
+  <video src="demo_video_short.mp4" controls preload="metadata"></video>
+  <p class="muted">Kaputtes Modell: <b class="accent">0,19</b> → gestoppt → repariert: <b class="good">0,97</b> · 41 Sekunden</p>
+  <div class="note"><b>Sagen:</b> Wir erzwingen ein Modell mit einer falschen Einstellung. Es ignoriert die kleinen Kontakte und erreicht nur 0,19. Der Evaluator stoppt es, korrigiert die Einstellung, und der Wert steigt auf 0,97. Ganz ohne Menschen.</div>
+</section>
+
+<!-- 5 ERGEBNISSE -->
+<section>
+  <p class="kicker">Ergebnisse</p>
+  <h2>Besser als die offizielle Baseline</h2>
+  <div class="grid g4">
+    <div class="card"><div class="num">0,96</div><div class="lbl">Macro-F1<br><span class="muted">Baseline 0,91</span></div></div>
+    <div class="card"><div class="num">99,6 %</div><div class="lbl">Genauigkeit<br><span class="muted">Baseline 98,5 %</span></div></div>
+    <div class="card"><div class="num">3,4 Min.</div><div class="lbl">Kompletter Lauf, Start bis Ende</div></div>
+    <div class="card"><div class="num">0,002 $</div><div class="lbl">KI-Kosten pro Lauf</div></div>
+  </div>
+  <p class="muted" style="margin-top:1.2em">Modell: Mix aus LightGBM + HistGradientBoosting · auf 5 Folds geprüft · Duplikate getrennt gehalten</p>
+  <div class="note"><b>Sagen:</b> Etwa 0,96 gegenüber 0,91 bei der offiziellen Baseline, und 99,6 Prozent Genauigkeit. Ein kompletter Lauf dauert etwa 3,4 Minuten und kostet weniger als ein Fünftel Cent an KI.</div>
+</section>
+
+<!-- 6 WARUM AGENTEN -->
+<section>
+  <p class="kicker">Warum Agenten statt eines Skripts?</p>
+  <h2>Sie finden, was ein Skript übersieht</h2>
+  <div class="grid g3">
+    <div class="card"><div class="num">0,19 → 0,97</div><div class="lbl">Kaputtes Modell erkannt und repariert</div></div>
+    <div class="card"><div class="num">Leak gefunden</div><div class="lbl">Versteckte Schummel-Spalte selbstständig entfernt</div></div>
+    <div class="card"><div class="num">Erklärt</div><div class="lbl">Jede Entscheidung in einfachen Worten</div></div>
+  </div>
+  <p class="muted" style="margin-top:1.2em">Die Agenten erhöhen nicht den Score. Sie machen ihn sicher und wiederholbar.</p>
+  <div class="note"><b>Sagen:</b> Die Agenten sind nicht da, um den Score zu pushen. Sie erkennen kaputte Modelle, finden Schummel-Spalten und erklären jede Entscheidung.</div>
+</section>
+
+<!-- 7 JEDE TABELLE -->
+<section>
+  <p class="kicker">Wiederverwendbar</p>
+  <h2>Funktioniert mit jeder Tabelle</h2>
+  <table>
+    <tr><th>Datensatz</th><th>Unser Modell</th><th>Baseline</th></tr>
+    <tr class="ours"><td>Retail-Fall (16 Kontakte)</td><td>0,96</td><td>0,91</td></tr>
+    <tr><td>Adult Income (öffentlich)</td><td>0,80</td><td>0,76</td></tr>
+    <tr><td>Car Evaluation (öffentlich)</td><td>0,98</td><td>0,95</td></tr>
+    <tr><td>Testtabelle mit verstecktem Leak</td><td>0,40</td><td>0,37</td></tr>
+  </table>
+  <p style="margin-top:1em">Gleicher Befehl. Keine Code-Änderung.</p>
+  <div class="note"><b>Sagen:</b> Derselbe Befehl hat auf drei weiteren Tabellen ohne Code-Änderung funktioniert und jedes Mal die Baseline geschlagen.</div>
+</section>
+
+<!-- 8 NÄCHSTE SCHRITTE -->
+<section>
+  <p class="kicker">Nächste Schritte</p>
+  <h2>Kleiner, schneller, näher am Geschäft</h2>
+  <p>Unwichtige Spalten automatisch weglassen: 12 von 34 bringen schon 0,964.</p>
+  <p>Direkt aus einer Firmendatenbank lesen.</p>
+  <p>Warnen, wenn neue Lieferanten oder Sortimentswellen auftauchen.</p>
+  <h1 class="accent" style="margin-top:0.8em">Vielen Dank</h1>
+  <div class="note"><b>Sagen:</b> Als Nächstes sollen die Agenten unwichtige Spalten selbst weglassen. Wir haben gemessen, dass 12 von 34 Spalten fast denselben Score liefern. Vielen Dank.</div>
+</section>
+
+<div class="footer">← → blättern · N für Sprechernotizen</div>
+
+<script>
+  const slides = document.querySelectorAll("section");
+  let i = 0;
+  function show(n) {
+    slides[i].classList.remove("active");
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides[i].classList.add("active");
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === " ") show(i + 1);
+    if (e.key === "ArrowLeft") show(i - 1);
+    if (e.key === "n" || e.key === "N") document.body.classList.toggle("notes");
+  });
+</script>
+</body>
+</html>
