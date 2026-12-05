@@ -44,4 +44,14 @@ The command runs the same CLI and summarizes the run log and metrics. It accepts
 - `output_model_project/predictions.csv` is written when `--test` is supplied.
 - `runs/<run_id>/` contains the run log and out-of-fold predictions. The CLI prints the run log path.
 
-[Pitch results](docs/results_for_pitch.md) · [Solo timing runs](docs/solo_timings.md) · [Organizer README](docs/organizer_README.md)
+## Pitch deck
+
+**[Open the pitch deck → `presentation/pitch-site/`](presentation/pitch-site/)** (9 slides, 6 minutes)
+
+GitHub shows `index.html` as code, not as slides. To see the slides:
+
+1. Click **Code → Download ZIP** on the repo page (or `git pull`), then unzip.
+2. Open `presentation/pitch-site/index.html` in Chrome or Edge. It needs no internet.
+3. Use → / Space to move, **F** for fullscreen, **S** for speaker notes with time budgets.
+
+[Pitch deck](presentation/pitch-site/) · [Pitch results](docs/results_for_pitch.md) · [Solo timing runs](docs/solo_timings.md) · [Organizer README](docs/organizer_README.md)
