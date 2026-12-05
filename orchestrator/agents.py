@@ -3,13 +3,12 @@
 from copy import deepcopy
 from datetime import date
 
-from orchestrator.config import DEMO_PARAMS, LIGHTGBM_PARAMS, MIN_GATE_SUPPORT
+from orchestrator.config import DEFAULT_MODEL, DEMO_PARAMS, HGB_PARAMS, LIGHTGBM_PARAMS, MIN_GATE_SUPPORT, MODEL_FAMILIES
 from orchestrator.schemas import ACTIONS, EVALUATOR, MODELER, PACKAGER, PROFILER
 
 PRIMARY_TRANSFORMS = {"drop", "categorical", "date_to_days"}
 DERIVED_ARITY = {"missing_indicator": 1, "date_diff": 2, "date_in_window": 3,
                  "sentinel_flag": 2, "equals": 2}
-MODEL_FAMILIES = {"lgbm": "lightgbm", "hgb": "hist_gradient_boosting", "dt": "candidate_tree"}
 
 
 def fallback_profile(profile):
@@ -143,25 +142,29 @@ def exclude_leakage(plan, excluded):
     return plan
 
 
-def model_spec(mode, family="lgbm", imbalance="balanced", agent="fallback",
-               reason="Balanced LightGBM is the fixed fallback for macro-F1"):
+def model_spec(mode, family=DEFAULT_MODEL, imbalance="balanced", agent="fallback", reason=None):
     weight = "balanced" if imbalance == "balanced" else None
     if family == "lgbm":
         params = {**LIGHTGBM_PARAMS, "class_weight": weight}
         if mode == "demo":
             params.update(DEMO_PARAMS)
     elif family == "hgb":
-        params = {"class_weight": weight, "early_stopping": False, "random_state": 0}
+        params = HGB_PARAMS.copy()
+        imbalance = "balanced"
+    elif family == "blend":
+        params = {"class_weight": "balanced"}
+        imbalance = "balanced"
     else:
         params = {"class_weight": weight, "max_depth": 20, "random_state": 42}
     return {
         "agent": agent, "family": MODEL_FAMILIES[family], "params": params,
-        "imbalance": imbalance, "tune": False, "reason": reason,
+        "imbalance": imbalance, "tune": False,
+        "reason": reason or f"{family} is the fixed grouped-CV fallback for macro-F1",
     }
 
 
 def modeler_agent(request, ask=None):
-    reply = ask("modeler", request, MODELER) if ask else None
+    reply = ask("modeler", {**request, "default_family": DEFAULT_MODEL}, MODELER) if ask else None
     if reply and reply["reason"].strip():
         return model_spec(request["mode"], reply["family"], reply["imbalance"], "llm", reply["reason"])
     return model_spec(request["mode"])
@@ -187,7 +190,7 @@ def metrics_summary(metrics):
     }
 
 
-def evaluator_agent(metrics, ask=None, plan=None, round_number=0):
+def evaluator_agent(metrics, ask=None, plan=None, round_number=0, forced_demo=False):
     candidate = metrics.get("candidate", "lightgbm")
     model = metrics["models"][candidate]
     baseline = metrics["models"]["decision_tree"]
@@ -226,12 +229,22 @@ def evaluator_agent(metrics, ask=None, plan=None, round_number=0):
     if not passed:
         detail = "the best eligible measured baseline" if weighted else "a retry with balanced class weights"
         fallback["reasons"].append(f"Gate rejected the candidate and selected {detail}.")
-    reply = ask("evaluator", {
+    payload = {
         **metrics_summary(metrics), "gate_passed": passed, "round": round_number,
         "eligible_columns": [
             name for name, spec in (plan or {}).get("columns", {}).items() if spec["transform"] != "drop"
         ],
-    }, EVALUATOR) if ask else None
+    }
+    schema = EVALUATOR
+    if forced_demo and not round_number and not passed:
+        payload["refinement_scope"] = (
+            "This is the controlled unweighted LightGBM demo. Diagnose the failure using the measured scores. "
+            "The refinement tests balanced class weights with the same model family and grouped fold."
+        )
+        schema = {**EVALUATOR, "properties": {
+            **EVALUATOR["properties"], "action": {"type": "string", "enum": ["switch_class_weights"]},
+        }}
+    reply = ask("evaluator", payload, schema) if ask else None
     if not reply or not reply["diagnosis"].strip() or not any(reason.strip() for reason in reply["reasons"]):
         return fallback
     action = reply["action"]
@@ -260,13 +273,13 @@ def evaluator_agent(metrics, ask=None, plan=None, round_number=0):
 def refine_candidate(plan, spec, decision, mode):
     action = decision["action"]
     new_plan, new_spec = deepcopy(plan), deepcopy(spec)
-    if action == "switch_class_weights":
+    if action == "switch_class_weights" and spec["family"] not in {"hist_gradient_boosting", "blend"}:
         imbalance = "balanced" if spec["imbalance"] == "none" else "none"
         new_spec["imbalance"] = imbalance
         new_spec["params"]["class_weight"] = "balanced" if imbalance == "balanced" else None
     elif action == "fall_back_to" and decision["family"] in MODEL_FAMILIES:
         new_spec = model_spec(mode, decision["family"])
-    elif action == "increase_regularization":
+    elif action == "increase_regularization" and spec["family"] != "blend":
         parameter, increment = {
             "lightgbm": ("reg_lambda", 1.0), "hist_gradient_boosting": ("l2_regularization", 1.0),
             "candidate_tree": ("min_samples_leaf", 4),

@@ -3,6 +3,10 @@
 SEED = 0
 CV_FOLDS = 5
 MIN_GATE_SUPPORT = 20
+DEFAULT_MODEL = "blend"
+MODEL_FAMILIES = {
+    "lgbm": "lightgbm", "hgb": "hist_gradient_boosting", "blend": "blend", "dt": "candidate_tree",
+}
 MODE_BUDGET_SECONDS = {"demo": 60, "full": 8 * 60}
 VCPU_HOUR_EUR = 0.04  # Assumed cloud price per occupied vCPU-hour, in EUR.
 LLM_BASE_URL = "https://openrouter.ai/api/v1"
@@ -25,3 +29,10 @@ LIGHTGBM_PARAMS = {
 }
 
 DEMO_PARAMS = {"n_estimators": 150, "learning_rate": 0.1}
+FORCED_DEMO_TREES = 35
+RECOVERY_DEMO_TREES = 55
+FORCED_DEMO_THREADS = 4
+HGB_PARAMS = {
+    "class_weight": "balanced", "max_iter": 300, "learning_rate": 0.1,
+    "early_stopping": False, "random_state": SEED,
+}

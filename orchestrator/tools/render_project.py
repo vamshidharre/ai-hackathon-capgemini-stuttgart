@@ -18,6 +18,7 @@ MODEL_TITLES = {
     "decision_tree": "Decision tree (depth 20)",
     "dummy": "Dummy (most frequent)",
     "hist_gradient_boosting": "Histogram gradient boosting",
+    "blend": "LightGBM + HistGB soft vote",
     "candidate_tree": "Decision tree candidate",
 }
 

@@ -39,7 +39,7 @@ def test_synthetic_walkthrough(tmp_path, no_llm):
         [
             *command,
             "--data", str(train), "--target", "label", "--test", str(test),
-            "--mode", "full", "--out", str(out),
+            "--mode", "full", "--force-model", "lgbm", "--out", str(out),
         ],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=55,
     )

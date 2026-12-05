@@ -15,6 +15,13 @@ def dates_to_days(series):
     return (parse_dates(series) - pd.Timestamp("1970-01-01")).dt.days
 
 
+def category_codes(features):
+    """Return fitted category codes with unknowns and missing values as NaN."""
+    codes = {name: features[name].cat.codes for name in features}
+    encoded = pd.DataFrame(codes, index=features.index)
+    return encoded.where(encoded >= 0)
+
+
 class PrepareFeatures(TransformerMixin, BaseEstimator):
     def __init__(self, transforms, derived=None):
         self.transforms = transforms

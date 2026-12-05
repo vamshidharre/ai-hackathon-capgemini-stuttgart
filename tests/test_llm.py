@@ -41,11 +41,11 @@ def test_transient_errors_retry_models_and_track_cost(monkeypatch):
 
 
 @pytest.mark.parametrize("reply", ["{", '{"wrong": 0}'])
-def test_invalid_output_is_rejected_without_retry(monkeypatch, reply):
+def test_invalid_output_retries_only_the_current_agent(monkeypatch, reply):
     seen = []
 
     def post(url, **options):
-        seen.append(url)
+        seen.append(options["json"]["model"])
         return httpx.Response(200, request=httpx.Request("POST", url), json={
             "choices": [{"message": {"content": reply}}],
         })
@@ -53,9 +53,14 @@ def test_invalid_output_is_rejected_without_retry(monkeypatch, reply):
     monkeypatch.setattr("orchestrator.llm.httpx.post", post)
     cost = CostTracker()
     try:
-        with pytest.raises(AgentUnavailable, match="invalid_response"):
-            call_agent("profiler", "Test", {}, SCHEMA, key="test-credential", cost=cost, samples=[], events=[])
-        assert len(seen) == 1
+        options = dict(key="test-credential", cost=cost, samples=[], events=[], health={})
+        assert agent_request("packager", {}, SCHEMA, **options) is None
+        assert not options["health"]
+        assert agent_request("profiler", {}, SCHEMA, **options) is None
+        assert seen == [LLM_MODEL, LLM_MODEL, LLM_FALLBACK_MODEL] * 2
+        invalid = [event for event in options["events"] if event["outcome"] == "invalid_response"]
+        assert all("validation_error" in event for event in invalid)
+        assert reply not in invalid[0]["validation_error"]
     finally:
         cost.close()
 

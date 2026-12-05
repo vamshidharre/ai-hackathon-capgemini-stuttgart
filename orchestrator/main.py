@@ -4,6 +4,7 @@ import argparse
 import subprocess
 import sys
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import partial
@@ -27,10 +28,13 @@ from orchestrator.agents import (
     validate_model_spec,
     validate_package,
 )
-from orchestrator.config import MIN_GATE_SUPPORT, MODE_BUDGET_SECONDS
+from orchestrator.config import (
+    FORCED_DEMO_THREADS, FORCED_DEMO_TREES, MIN_GATE_SUPPORT, MODE_BUDGET_SECONDS,
+    MODEL_FAMILIES, RECOVERY_DEMO_TREES,
+)
 from orchestrator.cost import CostTracker
 from orchestrator.llm import RestartWithoutLLM, agent_request, load_key, residency_samples
-from orchestrator.tools.cross_validate import build_model, cross_validate
+from orchestrator.tools.cross_validate import build_model, cross_validate, grouped_splits
 from orchestrator.tools.evaluate import classes_pass_gate, reference_plan
 from orchestrator.tools.profile_table import profile_table
 from orchestrator.tools.render_project import metrics_table, render_project, write_json, write_project_report
@@ -87,6 +91,7 @@ def run(args):
             write_json(run_dir / "profile.json", profile)
             validate_feature_plan(plan, profile)
             write_json(run_dir / "proposed_feature_plan.json", plan)
+            log["feature_summary"] = {"suspected_leakage": plan.get("suspected_leakage", [])}
             log["agents"]["profiler"] = plan["agent"]
 
             support = labels.loc[labeled].value_counts()
@@ -103,6 +108,17 @@ def run(args):
                 "retained_classes": int(labels.nunique()), "missing_labels": unlabeled_count,
             }
 
+        if args.compare_models:
+            with stage("cross_validate"):
+                metrics, _, _ = cross_validate(
+                    features, labels, profile, plan, model_spec("full", "lgbm"), "full",
+                    comparisons=(model_spec("full", "hgb"),),
+                )
+                log["metrics"] = metrics
+                print(metrics_table(metrics), flush=True)
+            write_json(run_dir / "metrics.json", metrics)
+            return run_dir.resolve()
+
         with stage("model_selection"):
             class_sizes = labels.value_counts()
             request = {
@@ -115,24 +131,41 @@ def run(args):
             log["agents"]["modeler"] = specification["agent"]
             if args.force_model == "lgbm_default":
                 log["modeler_recommendation"] = specification
-                specification = model_spec(args.mode, imbalance="none", agent=specification["agent"],
+                specification = model_spec(args.mode, "lgbm", imbalance="none", agent=specification["agent"],
                                            reason="Forced unweighted LightGBM for the collapse demonstration")
+                if args.mode == "demo":
+                    specification["params"].update(n_estimators=FORCED_DEMO_TREES, n_jobs=FORCED_DEMO_THREADS)
+            elif args.force_model:
+                log["modeler_recommendation"] = specification
+                specification = model_spec(args.mode, args.force_model, agent=specification["agent"],
+                                           reason="Explicit candidate recipe requested for verification")
             validate_model_spec(specification)
+
+        demo_folds = {}
 
         def assess(selected_plan, spec, round_number, baselines=None):
             suffix = "_refinement" if round_number else ""
             with stage(f"cross_validate{suffix}"):
+                folds = None
+                if args.mode == "demo":
+                    identifier = selected_plan["id_column"]
+                    if identifier not in demo_folds:
+                        demo_folds[identifier] = grouped_splits(features, labels, identifier, args.mode)
+                    folds = demo_folds[identifier]
                 scores, fitted, held_out = cross_validate(
-                    features, labels, profile, selected_plan, spec, args.mode, baselines,
+                    features, labels, profile, selected_plan, spec, args.mode, baselines, folds=folds,
                 )
             with stage(f"evaluate{suffix}"):
-                advice = evaluator_agent(scores, ask, selected_plan, round_number)
+                advice = evaluator_agent(
+                    scores, ask, selected_plan, round_number,
+                    forced_demo=args.mode == "demo" and args.force_model == "lgbm_default",
+                )
                 validate_decision(advice)
                 log["agents"]["evaluator"] = advice["agent"]
                 macro_f1 = scores["models"][scores["candidate"]]["macro_f1"]["mean"]
                 entry = {
                     "round": round_number, "model": spec["family"], "imbalance": spec["imbalance"],
-                    "macro_f1": macro_f1, "model_reason": spec["reason"], **advice,
+                    "macro_f1": macro_f1, "model_reason": spec["reason"], "params": spec["params"], **advice,
                 }
                 log["evaluation_rounds"].append(entry)
                 gate = "passed" if advice["gate_passed"] else "failed"
@@ -146,11 +179,14 @@ def run(args):
         reference_oof = oof.copy()
         if decision["action"] != "accept":
             changed_plan, changed_spec = refine_candidate(plan, specification, decision, args.mode)
+            if (args.mode == "demo" and args.force_model == "lgbm_default"
+                    and changed_spec["family"] == "lightgbm" and changed_spec["imbalance"] == "balanced"):
+                changed_spec["params"].update(n_estimators=RECOVERY_DEMO_TREES, n_jobs=FORCED_DEMO_THREADS)
             if decision["action"] == "fall_back_to" and decision["family"] == "lgbm":
                 changed_plan = exclude_leakage(fallback_profile(profile), plan.get("excluded_leakage", {}))
             changes_model = any(changed_spec[key] != specification[key] for key in ("family", "params"))
             changes_features = any(changed_plan.get(key, {}) != plan.get(key, {}) for key in ("columns", "derived"))
-            family_codes = {"lightgbm": "lgbm", "candidate_tree": "dt", "hist_gradient_boosting": "hgb"}
+            family_codes = {name: code for code, name in MODEL_FAMILIES.items()}
             repeats_failed_family = (not decision["gate_passed"] and decision["action"] == "fall_back_to"
                                      and decision["family"] == family_codes[specification["family"]])
             if (changes_model or changes_features) and not repeats_failed_family:
@@ -184,20 +220,27 @@ def run(args):
         metrics["decision"] = decision
         metrics["refinement"] = log["evaluation_rounds"]
         log["metrics"] = metrics
+        log["feature_summary"]["dropped_columns"] = {
+            name: spec["reason"] for name, spec in plan["columns"].items() if spec["transform"] == "drop"
+        }
         with stage("oof"):
             oof[metrics["candidate"]].to_csv(run_dir / "oof_predictions.csv", index_label="source_index")
         print(metrics_table(metrics), flush=True)
 
         if args.mode == "full":
             with stage("refit"):
-                fitted_model = build_model(plan, specification, features).fit(features, labels)
+                fitted_model = build_model(plan, specification, features, profile).fit(features, labels)
         else:
             fitted_model = model[metrics["candidate"]]
         if specification["family"] == "lightgbm":
             cost.cpu_cores = fitted_model.named_steps["classifier"].booster_.params["num_threads"]
+        elif specification["family"] == "blend":
+            lightgbm = fitted_model.named_steps["classifier"].named_estimators_["lightgbm"]
+            cost.cpu_cores = lightgbm.booster_.params["num_threads"]
         elif specification["family"] in {"candidate_tree", "decision_tree", "dummy"}:
             cost.cpu_cores = 1
         out = args.out.resolve()
+        log["output_dir"] = str(out)
         if args.test is not None:
             with stage("predictions"):
                 out.mkdir(parents=True, exist_ok=True)
@@ -205,17 +248,40 @@ def run(args):
                 log["predictions"] = write_predictions(out / "predictions.csv", fitted_model, test, plan)
                 print(f"Wrote {log['predictions']['rows']:,} predictions "
                       f"({log['predictions']['validator']} CSV validation).", flush=True)
-        with stage("package"):
-            package = packager_agent({**request, "plan": plan, "metrics": metrics, "cost": cost.snapshot()}, ask)
-            validate_package(package)
-            log["agents"]["packager"] = package["agent"]
-            render_project(out, fitted_model, plan)
-        try:
+        def make_package():
+            description = packager_agent({**request, "plan": plan, "metrics": metrics, "cost": cost.snapshot()}, ask)
+            validate_package(description)
+            log["agents"]["packager"] = description["agent"]
+            return description
+
+        def test_project():
             with stage("pytest"):
                 subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=out, check=True)
+
+        def make_demo_package():
+            with cost.stage("packager_llm"):
+                return make_package()
+
+        overlap = args.mode == "demo" and args.force_model == "lgbm_default" and ask is not None
+        package = None
+        try:
+            with stage("package"):
+                if not overlap:
+                    package = make_package()
+                render_project(out, fitted_model, plan)
+            if overlap:
+                with ThreadPoolExecutor(max_workers=1) as executor:
+                    draft = executor.submit(make_demo_package)
+                    test_project()
+                    package = draft.result()
+            else:
+                test_project()
         finally:
+            if "packager_llm" in cost.stages:
+                log["stage_seconds"]["packager_llm"] = cost.stages["packager_llm"]["wall_seconds"]
             log["cost"] = cost.snapshot()
-            write_project_report(out, plan, metrics, package, log["cost"])
+            if package is not None:
+                write_project_report(out, plan, metrics, package, log["cost"])
         return out
 
     print(f"Run log: {log_path}", flush=True)
@@ -273,10 +339,15 @@ def main():
     parser.add_argument("--test", type=Path)
     parser.add_argument("--docs", type=Path, help="Optional data dictionary for the profiler")
     parser.add_argument("--no-llm", action="store_true", help="Use deterministic agents without network calls")
-    parser.add_argument("--force-model", choices=["lgbm_default"], help="Force the unweighted LightGBM demo candidate")
+    parser.add_argument("--force-model", choices=["lgbm_default", *MODEL_FAMILIES], help="Force a candidate recipe")
+    parser.add_argument("--compare-models", action="store_true",
+                        help="Measure the three balanced recipes on one shared grouped CV split")
     parser.add_argument("--mode", choices=MODE_BUDGET_SECONDS, default="full")
     parser.add_argument("--out", type=Path, default=Path("output_model_project"))
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.compare_models and (args.mode != "full" or not args.no_llm or args.force_model):
+        parser.error("--compare-models requires --mode full --no-llm without --force-model")
+    run(args)
 
 
 if __name__ == "__main__":

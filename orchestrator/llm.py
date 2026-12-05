@@ -17,7 +17,7 @@ from orchestrator.config import (
 )
 
 PROMPTS = Path(__file__).with_name("prompts")
-MAX_OUTPUT = {"profiler": 1400, "modeler": 200, "evaluator": 400, "packager": 800}
+MAX_OUTPUT = {"profiler": 1400, "modeler": 200, "evaluator": 400, "packager": 1050}
 SECRET_PATTERN = re.compile(r"\bsk-(?:[a-zA-Z0-9]+-)*[a-zA-Z0-9]{20,}\b")
 
 
@@ -91,7 +91,8 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
         outcome = "invalid_response"
         result = None
         permanent_error = None
-        retryable = False
+        retryable = True
+        validation_error = None
         try:
             response = httpx.post(
                 f"{LLM_BASE_URL}/chat/completions",
@@ -116,13 +117,23 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
             body = response.json()
             reported_usage = body.get("usage")
             usage = reported_usage if isinstance(reported_usage, dict) else {}
-            reply = body["choices"][0]["message"]["content"]
-            if key in reply:
-                raise AgentUnavailable("Credential in agent reply")
-            check_residency(reply, ())
-            candidate = json.loads(reply)
-            if validator.is_valid(candidate):
-                result, outcome = candidate, "valid"
+            choice = body["choices"][0]
+            reply = choice["message"]["content"]
+            if choice.get("finish_reason") == "length":
+                validation_error = "Response reached the output token limit"
+            elif not isinstance(reply, str) or not reply:
+                validation_error = "Response has no text content"
+            elif key in reply or SECRET_PATTERN.search(reply):
+                validation_error = "Credential-like text in response"
+            else:
+                candidate = json.loads(reply)
+                error = next(validator.iter_errors(candidate), None)
+                if error is None:
+                    result, outcome = candidate, "valid"
+                else:
+                    # The schema path names contract fields without logging the rejected value.
+                    location = "/".join(map(str, error.absolute_schema_path))
+                    validation_error = f"Schema validation failed at {location}"
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
             outcome = f"http_{status}"
@@ -140,8 +151,10 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
         except httpx.RequestError:
             outcome = "transport_error"
             retryable = False
-        except (AgentUnavailable, AttributeError, IndexError, KeyError, TypeError, ValueError):
-            pass
+        except json.JSONDecodeError as exc:
+            validation_error = f"Invalid JSON at line {exc.lineno}, column {exc.colno}"
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+            validation_error = "Response did not contain a completion"
 
         token_counts = (usage.get(field) for field in ("prompt_tokens", "completion_tokens"))
         tokens_in, tokens_out = (count if isinstance(count, int) and count >= 0 else 0 for count in token_counts)
@@ -163,6 +176,8 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
         event = {"agent": agent_name, "model": model, "outcome": outcome}
         if permanent_error:
             event["reason"] = permanent_error
+        elif validation_error:
+            event["validation_error"] = validation_error
         events.append(event)
         if permanent_error:
             raise PermanentRequestError(permanent_error)
@@ -170,7 +185,8 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
             return result
         if not retryable:
             raise AgentUnavailable(f"OpenRouter request stopped after {outcome}")
-    raise AgentUnavailable("OpenRouter attempts exhausted")
+    detail = validation_error or outcome
+    raise AgentUnavailable(f"OpenRouter attempts exhausted: {detail}")
 
 
 def agent_request(agent, payload, schema, *, key, cost, samples, events, health):
