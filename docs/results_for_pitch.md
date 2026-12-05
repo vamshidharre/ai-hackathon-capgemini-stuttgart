@@ -2,16 +2,58 @@
 
 Every number here comes from a run log under `runs/` (not committed) or from the files named. Scores are macro-F1 from 5-fold grouped cross-validation (StratifiedGroupKFold; exact duplicate rows always land in the same fold). The organizers' test labels are hidden, so there is no test-set score.
 
+## Final model (locked 2026-12-05, 19:47)
+
+**Blend of LightGBM (400 trees, learning rate 0.05) + HistGradientBoosting (300 rounds, learning rate 0.1), balanced class weights, probabilities averaged.** Checked with 5-fold grouped cross-validation, then trained once on all 64,053 rows. The submission (`submissions/predictions_final.csv`, tag `freeze-candidate`) uses this model.
+
+### Final check run (18:32, all four agents on the LLM, laptop on power, quiet CPU; run `20261205T173251Z-1e67db6b`)
+
+| | Our blend | Official DecisionTree |
+| :--- | :--- | :--- |
+| Macro-F1 | **0.9637 ± 0.016** | 0.9115 ± 0.009 |
+| Balanced accuracy | 0.9590 | 0.9032 |
+| Accuracy | **0.9964** | 0.9846 |
+| Weighted F1 | 0.9964 | 0.9846 |
+| Macro false-positive rate | 0.04% | 0.15% |
+
+- Per fold: 0.9785, 0.9495, 0.9405, 0.9766, 0.9735. Weakest contacts: CONTACT_03 (0.82, 38 rows), CONTACT_08 (0.90, 31 rows).
+- Predictions agree with the submitted file on 99.9% of the 15,944 test rows.
+- Agents: Profiler, Modeler, Evaluator, Packager all answered on the LLM (4 calls, 9,569 tokens in / 1,360 out, **$0.0016**). Profiler dropped `row_id` and 3 near-constant columns, kept 34 columns and added 6. Evaluator accepted the model (+0.052 over the baseline, no contact at F1 0). Packager's 3 tests passed.
+
+| Step | Seconds |
+| :--- | ---: |
+| Profiler agent | 5.1 |
+| Modeler agent | 1.4 |
+| 5-fold cross-validation (blend + baseline) | 147.6 |
+| Evaluator agent | 2.4 |
+| Out-of-fold predictions | 1.0 |
+| Final training on all rows | 27.1 |
+| Predicting 15,944 test rows | 2.2 |
+| Packager agent | 4.0 |
+| Project tests | 9.9 |
+| **Total, command start to finish** | **204.8 (about 3.4 min)** |
+
+Compute: 1,657 CPU seconds, about €0.018; peak memory 584 MB.
+
+### Demo run recorded on video (19:06, run `20261205T180614Z-ad7f3842`)
+Forced unweighted LightGBM: macro-F1 **0.19**, gate failed, Evaluator chose `switch_class_weights`; rechecked model **0.97**, accepted. All four agents on the LLM; 41 s in total. Videos: `presentation/demo_video.mp4` (63 s) and `presentation/demo_video_short.mp4` (24 s, training wait cut and labelled); not committed.
+
+### GPU
+The laptop has an NVIDIA GeForce RTX 3060 Laptop GPU (6 GB), but this model cannot use it: the installed LightGBM 4.7.0 stops with "GPU Tree Learner was not enabled in this build" (tested 19:46), and scikit-learn's HistGradientBoosting has no GPU support. All runs are CPU only.
+
+### Speed note (not adopted)
+Back to back on power (19:39-19:45, `--no-llm`): the same blend with LightGBM at 100 trees took 180 s vs 217 s for 400 trees (17% faster, 1,158 vs 1,729 CPU seconds) at the same score (0.9654 vs 0.9645, 2/5 folds). The model stays at 400 trees.
+
 ## Headline (case data, 16 contacts)
 
 | Model | Macro-F1 (mean ± fold SD) |
 | :--- | :--- |
 | Majority class | 0.050 |
 | Official DecisionTree baseline | 0.912 ± 0.009 |
-| **Our default: balanced LightGBM + HistGB blend** | **about 0.96** (0.961 to 0.966 across four runs, fold SD ~0.014) |
+| **Our default: balanced LightGBM + HistGB blend** | **about 0.96** (0.961 to 0.966 across five live runs, fold SD ~0.014) |
 
 - Three solo full runs: 0.9650, 0.9656, 0.9645 (`docs/solo_timings.md`).
-- The final submission run (`submissions/predictions_final.csv`, run `20261205T145539Z-7434dda3`) scored 0.9613 ± 0.014. Same code; the Profiler's feature plan differed (it treated two revision numbers as categories and added two date differences). Across the four live runs: 0.961 to 0.966. Safe wording on stage: "about 0.96, versus 0.91 for the official baseline".
+- The final submission run (`submissions/predictions_final.csv`, run `20261205T145539Z-7434dda3`) scored 0.9613 ± 0.014. Same code; the Profiler's feature plan differed (it treated two revision numbers as categories and added two date differences). Across the five live runs (including the 18:32 final check, 0.9637): 0.961 to 0.966. Safe wording on stage: "about 0.96, versus 0.91 for the official baseline".
 - With all agents off (`--no-llm`), the fallback rules score 0.9645. The pipeline still works when the AI is unavailable.
 - Why the blend: in the paired comparison on the same 5 folds, the blend beat LightGBM-400 on 4 of 5 folds (0.9645 vs 0.9598). HistGB alone had a slightly higher mean (0.9647) but won only 3 of 5 folds, so it did not meet the adoption rule (run `20261205T140112Z-b5797a70`).
 

@@ -1,6 +1,6 @@
 # STATUS · handoff for a new chat or teammate
 
-**Read this first.** Last updated: Sat 2026-12-05, ~17:48. Keep it current: update it after every Codex task.
+**Read this first.** Last updated: Sat 2026-12-05, ~19:50. Keep it current: update it after every Codex task.
 
 Event: AI Hackathon × Capgemini, START Stuttgart. Case 3 "Agentic AutoML" (case partner Marc Pfitzenmaier).
 **Deadlines:** feature freeze 17:30 · deck done 18:15 · submit by 19:45 (hard 20:00) · pitch 20:10, 6 min.
@@ -32,6 +32,7 @@ All three files: 15,944 rows, pass the official `baseline/evaluate.py` loader. I
 **Not pushed yet:** `main` and tag `freeze-candidate` are local only. **Submit `submissions/predictions_final.csv`** once pushed.
 
 ## Key facts and decisions (with reasons)
+- **FINAL (19:47, decided by Vamshi):** model stays the blend LightGBM 400 trees + HistGB 300 rounds, balanced class weights, 5-fold grouped check. Final check run with all agents (18:32): macro-F1 0.9637, accuracy 0.9964, 204.8 s end to end, $0.0016 LLM. GPU (RTX 3060) cannot be used: LightGBM build has no GPU learner, HistGB has none. Full numbers: `docs/results_for_pitch.md` (section "Final model").
 - **Validation:** 5-fold StratifiedGroupKFold, group = hash of all feature values (train has 7,854 duplicate rows; a random split inflates the DecisionTree from 0.909 to 0.952). The organizers' `test_features.csv` is the test set; no extra holdout.
 - **Scores (case data, grouped CV):** majority 0.05 · official DecisionTree 0.912 ± 0.009 · LightGBM balanced 400 trees 0.960 ± 0.014.
 - **Default LightGBM without class weights collapses** (0.06 to 0.13). That's the Evaluator demo: gate rejects → `switch_class_weights` → 0.97.
