@@ -13,7 +13,8 @@
 **Deliverables:**
 1. `predictions.csv`: exactly 15,944 rows, columns `row_id,contact`, every test `row_id` once (checked with the loader in `baseline/evaluate.py`).
 2. The generated, tested output project (§9).
-3. The workflow repo + results table + pitch.
+3. **An on-demand entry point in OpenCode** (§9a). The case slide asks for "a reusable, on-demand agentic capability that automates end-to-end ML delivery", so a user inside the provided harness can say "build a classifier for this table" and get the same pipeline.
+4. The workflow repo + results table + pitch.
 
 ---
 
@@ -156,6 +157,16 @@ output_model_project/
 
 **Deploy test:** new venv → `pip install -r requirements.txt` → generated `pytest`. Python 3.14 is new, so confirm the pinned wheels install cleanly in the first fresh-venv run, not at 7 PM.
 
+## 9a. OpenCode command wrapper (on-demand capability)
+
+A thin wrapper, no new logic: the command collects the arguments and runs the same CLI. The pipeline stays the same with or without the harness.
+
+- **File:** a project command, e.g. `.opencode/command/automl.md` (check OpenCode's docs for the current command/skill folder and frontmatter before writing it).
+- **What it does:** takes `$ARGUMENTS` (data path, target, optional test file and docs), runs `python -m orchestrator.main ... --mode full`, then reads `runs/<run_id>/run_log.json` and `metrics.json` and replies with: grouped-CV macro-F1 vs both baselines, columns dropped and why, path to the output project and `predictions.csv`, tokens and runtime.
+- **Rules for the harness agent, written in the command:** don't edit code, don't retry with different settings, don't read the CSV itself (data residency). If the run fails, report the error and the log path.
+- **Done check:** `/automl data/train.csv contact --test data/test_features.csv --docs docs/data_dictionary.md` inside OpenCode gives the same scores as the CLI run.
+- If Marc says the workflow must run **inside** OpenCode (§3 Q4), this wrapper is the entry point and the plan doesn't change. If not, it's still the demo of "on-demand".
+
 ## Repository structure
 
 ```text
@@ -169,6 +180,7 @@ output_model_project/
 │   ├── tools/       # profile_table, transforms, cross_validate, tune, evaluate,
 │   │                #   render_project, write_predictions, run_pytest, fresh_venv_test
 │   └── templates/
+├── .opencode/command/automl.md   # on-demand entry point (§9a)
 ├── runs/            # run logs (git-ignored except the results table)
 └── tests/
     ├── data/gauntlet.csv
@@ -188,12 +200,12 @@ output_model_project/
 | **1:30 – 3:00** | Parallel (see §11): `llm.py` + Profiler agent with `--docs` · `evaluate` with the baseline gate + seed averaging + Optuna tool · templates + fresh-venv test + gauntlet CSV. | Each part plugged into the skeleton. |
 | **3:00** | **Integration checkpoint.** Full run with the Profiler agent live. Check §7 runtime targets. | Passes; scores within noise of the skeleton. |
 | **3:00 – 4:30** | Modeler, Evaluator, Packager agents. **Evaluator test:** force the Modeler to pick default LightGBM; the Evaluator must reject it (0.06 < 0.909) and switch to class weights. Demo mode. | That scenario passes every time. Demo ≤ 60 s. |
-| **4:30 – 5:30** | Reusability runs (§8). Fix what breaks. Final `predictions.csv` from the full agent run. | All 4 pass. **Feature freeze at 5:30.** |
+| **4:30 – 5:30** | Reusability runs (§8). Fix what breaks. Final `predictions.csv` from the full agent run. P3: OpenCode command wrapper (§9a, ~30 min). | All 4 pass. `/automl` in OpenCode matches the CLI scores. **Feature freeze at 5:30.** |
 | **5:30 – 6:15** | Results table (§12). **Record the backup demo video now.** | Table + video saved. |
 | **6:15 – 7:15** | Deck + 2 timed dry runs. | Both ≤ 5:45. |
 | **7:15 – 7:45** | Secrets scan (`git log -p` for keys), fresh clone + README works, submit. | Submitted by 7:45. |
 
-**If behind, cut in this order:** Optuna → seed averaging → Packager prose (template card) → Modeler agent (fallback spec) → `adult`/`car` runs (keep gauntlet) → target auto-detection.
+**If behind, cut in this order:** Optuna → seed averaging → OpenCode wrapper (unless Marc requires it) → Packager prose (template card) → Modeler agent (fallback spec) → `adult`/`car` runs (keep gauntlet) → target auto-detection.
 **Never cut:** the skeleton's `predictions.csv`, grouped CV + baselines, the Evaluator gate (it's the demo), the Profiler agent, fallbacks, fresh-venv test, backup video.
 
 ---
@@ -203,7 +215,7 @@ output_model_project/
 **3 people (default):**
 - **P1 · Agents:** `llm.py`, `agents.py`, prompts, schemas, fallbacks, token/runtime logging, `main.py`.
 - **P2 · ML tools:** `profile_table`, transforms, `cross_validate`, `evaluate` + baseline gate, seed averaging, `tune`. Owns the final `predictions.csv`.
-- **P3 · Output + proof:** templates, `render_project`, `write_predictions` format check, fresh-venv test, gauntlet CSV. From 5:30: results table, video, deck.
+- **P3 · Output + proof:** templates, `render_project`, `write_predictions` format check, fresh-venv test, gauntlet CSV, OpenCode command wrapper (4:30 – 5:30). From 5:30: results table, video, deck.
 
 Everyone builds the skeleton (12:30 – 1:30) and does the dry runs. After 4:30, P1 and P2 run the reusability tests.
 
@@ -218,7 +230,7 @@ Everyone builds the skeleton (12:30 – 1:30) and does the dry runs. After 4:30,
 | :--- | :--- | :--- |
 | 0:00 – 0:40 | Problem | Routing SKUs to 16 contacts; the rule engine broke; classical ML is cheaper and keeps data in-house, but each table still needs a data scientist. |
 | 0:40 – 1:40 | Architecture | Four agents, one per step. Agents decide meaning, Python does math, a fixed state machine orchestrates, every agent has a fallback. No cell value leaves the machine. |
-| 1:40 – 3:40 | Demo | `--mode demo` live (≤ 60 s) or the video. **The Profiler** reads the data dictionary and explains its drops. **The Evaluator** rejects a default LightGBM (0.06) and fixes it with class weights (0.95). Then the fresh-venv pytest passes. |
+| 1:40 – 3:40 | Demo | Start it **on demand from OpenCode** (`/automl ... --mode demo`), live (≤ 60 s) or the video. **The Profiler** reads the data dictionary and explains its drops. **The Evaluator** rejects a default LightGBM (0.06) and fixes it with class weights (0.95). Then the fresh-venv pytest passes. |
 | 3:40 – 4:40 | Results | Grouped-CV macro-F1: majority / official DecisionTree 0.909 / ours ~0.95, with ± std. **Honest-validation slide:** a random split shows 0.952 for the DecisionTree; grouping duplicates shows 0.909. Plus runtime, tokens, € per run, and the 4 reusability datasets. |
 | 4:40 – 5:20 | Why agents, not a script? | The script that wins here (balanced LightGBM) is one argument away from 0.06. Our agents catch that, catch leaky validation, explain every dropped column, and hand over a tested project, for about 12k tokens. |
 | 5:20 – 6:00 | Next steps | Read straight from a database table, drift checks when new waves/distributors appear, MLflow tracking. |
