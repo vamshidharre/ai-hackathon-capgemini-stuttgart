@@ -34,7 +34,7 @@ def build_model(plan, model_spec):
     return Pipeline([*steps, ("classifier", classifier)])
 
 
-def cross_validate(features, labels, profile, plan, model_spec, mode):
+def cross_validate(features, labels, profile, plan, model_spec, mode, baseline_scores=None):
     identifier = plan["id_column"]
     group_features = features.drop(columns=identifier) if identifier is not None else features
     groups = pd.util.hash_pandas_object(group_features, index=False)
@@ -47,12 +47,11 @@ def cross_validate(features, labels, profile, plan, model_spec, mode):
     if mode == "demo":
         splits = splits[:1]
 
-    baseline_features, baselines = baseline_models(features, profile, identifier)
     candidate = model_spec["family"]
-    models = {
-        candidate: (build_model(plan, model_spec), features),
-        **{name: (model, baseline_features) for name, model in baselines.items()},
-    }
+    models = {candidate: (build_model(plan, model_spec), features)}
+    if baseline_scores is None:
+        baseline_features, baselines = baseline_models(features, profile, identifier)
+        models.update({name: (model, baseline_features) for name, model in baselines.items()})
     metrics = {
         "mode": mode,
         "splitter": "StratifiedGroupKFold",
@@ -94,4 +93,6 @@ def cross_validate(features, labels, profile, plan, model_spec, mode):
             fold_scores, labels.iloc[validation_indices], out_of_fold[validation_indices], train_support,
         )
     oof = pd.concat(oof_folds).sort_index()
+    if baseline_scores is not None:
+        metrics["models"].update(baseline_scores)
     return metrics, demo_model, oof

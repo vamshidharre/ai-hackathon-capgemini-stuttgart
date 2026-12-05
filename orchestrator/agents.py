@@ -73,8 +73,12 @@ def profiler_agent(profile, ask=None, dictionary=""):
         if action in DERIVED_ARITY:
             derived_items.append(item)
             continue
-        if action not in PRIMARY_TRANSFORMS or len(args) != 1 or args[0] not in columns:
-            plan["rejected"].append("Skipped a transform with unknown operation, column, arity, or target reference")
+        if action not in PRIMARY_TRANSFORMS or len(args) != 1:
+            plan["rejected"].append("Skipped a transform with an unknown operation or invalid argument count")
+        elif args[0] == target:
+            plan["rejected"].append(f"Skipped {action} on the target")
+        elif args[0] not in columns:
+            plan["rejected"].append(f"Skipped {action} on an unknown column")
         elif not item["reason"].strip():
             plan["rejected"].append(f"Skipped {action} on {args[0]} because its reason was empty")
         elif args[0] == plan["id_column"] and action != "drop":
@@ -266,6 +270,7 @@ def packager_agent(request, ask=None):
         return package
     plan = request["plan"]
     snapshot = request["cost"]
+    usage = snapshot["llm"]
     draft = ask("packager", {
         "target": plan["target"], "mode": request["mode"],
         "feature_plan": [
@@ -274,7 +279,11 @@ def packager_agent(request, ask=None):
         ],
         "derived_features": list(plan.get("derived", {}).values()),
         "metrics": metrics_summary(request["metrics"]),
-        "cost_snapshot": {key: snapshot[key] for key in ("cpu_seconds", "compute_cost_eur_estimate", "llm")},
+        "cost_snapshot": {
+            "cpu_seconds": round(snapshot["cpu_seconds"], 3),
+            "compute_cost_eur_estimate": snapshot["compute_cost_eur_estimate"],
+            "llm": {key: usage[key] for key in ("calls", "tokens_in", "tokens_out", "cost_eur") if key in usage},
+        },
     }, PACKAGER)
     if draft and all(text.strip() for text in draft.values()):
         package.update(agent="llm", prose=draft)

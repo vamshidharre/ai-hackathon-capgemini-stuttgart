@@ -1,6 +1,7 @@
 """Structured OpenRouter requests with a local data-residency guard."""
 
 import json
+import math
 import os
 import random
 import re
@@ -25,9 +26,13 @@ class AgentUnavailable(Exception):
 
 
 def load_key():
-    return os.environ.get("OPENROUTER_API_KEY") or dotenv_values(
+    from_environment = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if from_environment:
+        return from_environment
+    settings = dotenv_values(
         Path(__file__).resolve().parents[1] / ".env", encoding="utf-8-sig", interpolate=False,
-    ).get("OPENROUTER_API_KEY")
+    )
+    return (settings.get("OPENROUTER_API_KEY") or "").strip() or None
 
 
 def residency_samples(table, dictionary="", limit=200):
@@ -53,13 +58,25 @@ def check_residency(text, samples):
         raise AgentUnavailable("Data residency guard refused a sampled cell value or credential")
 
 
+def payload_strings(payload):
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            yield key
+            yield from payload_strings(value)
+    elif isinstance(payload, list):
+        for value in payload:
+            yield from payload_strings(value)
+    elif isinstance(payload, str):
+        yield payload
+
+
 def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples, events):
     if not key:
         raise AgentUnavailable("OpenRouter credential unavailable")
     content = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     if key in content or key in system_prompt:
         raise AgentUnavailable("Data residency guard refused a credential")
-    check_residency(f"{system_prompt}\n{content}", samples)
+    check_residency("\n".join(payload_strings(payload)), samples)
     validator = Draft202012Validator(schema)
     for model in (LLM_MODEL, LLM_MODEL, LLM_FALLBACK_MODEL):
         usage = {}
@@ -88,8 +105,11 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
             )
             response.raise_for_status()
             body = response.json()
-            usage = body.get("usage") or {}
+            reported_usage = body.get("usage")
+            usage = reported_usage if isinstance(reported_usage, dict) else {}
             reply = body["choices"][0]["message"]["content"]
+            if key in reply:
+                raise AgentUnavailable("Credential in agent reply")
             check_residency(reply, ())
             candidate = json.loads(reply)
             if validator.is_valid(candidate):
@@ -101,9 +121,11 @@ def call_agent(agent_name, system_prompt, payload, schema, *, key, cost, samples
         except (AgentUnavailable, AttributeError, IndexError, KeyError, TypeError, ValueError):
             pass
 
-        tokens_in = usage.get("prompt_tokens") or 0
-        tokens_out = usage.get("completion_tokens") or 0
+        token_counts = (usage.get(field) for field in ("prompt_tokens", "completion_tokens"))
+        tokens_in, tokens_out = (count if isinstance(count, int) and count >= 0 else 0 for count in token_counts)
         cost_usd = usage.get("cost")
+        if not isinstance(cost_usd, (int, float)) or not math.isfinite(cost_usd) or cost_usd < 0:
+            cost_usd = None
         source = "openrouter"
         if cost_usd is None and (tokens_in or tokens_out):
             input_price, output_price = LLM_USD_PER_MILLION[model]

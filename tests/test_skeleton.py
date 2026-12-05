@@ -4,11 +4,13 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_synthetic_walkthrough(tmp_path):
+@pytest.mark.parametrize("no_llm", [True, False], ids=["no-llm", "missing-key"])
+def test_synthetic_walkthrough(tmp_path, no_llm):
     rows = []
     for label, count in (("primary", 75), ("secondary", 32), ("rare", 6)):
         for example in range(count):
@@ -28,11 +30,16 @@ def test_synthetic_walkthrough(tmp_path):
         record_key=["001", "002", "003"], segment=["new", None, "primary"],
     ).to_csv(test, index=False)
     out = tmp_path / "generated"
+    if no_llm:
+        command = [sys.executable, "-m", "orchestrator.main", "--no-llm"]
+    else:
+        command = [sys.executable, "-c",
+                   "import orchestrator.main as cli; cli.load_key = lambda: None; cli.main()"]
     result = subprocess.run(
         [
-            sys.executable, "-m", "orchestrator.main",
+            *command,
             "--data", str(train), "--target", "label", "--test", str(test),
-            "--mode", "demo", "--out", str(out),
+            "--mode", "full", "--out", str(out),
         ],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=55,
     )
@@ -52,17 +59,19 @@ def test_synthetic_walkthrough(tmp_path):
     assert set(predictions["label"]) <= {"primary", "secondary", "rare"}
     metrics = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
     assert metrics["n_splits"] == 5
-    assert metrics["folds_evaluated"] == 1
+    assert metrics["folds_evaluated"] == 5
     assert metrics["models"].keys() == {"lightgbm", "decision_tree", "dummy"}
     log_line = next(line for line in result.stdout.splitlines() if line.startswith("Run log: "))
     log_path = ROOT / log_line.removeprefix("Run log: ")
     run_log = json.loads(log_path.read_text(encoding="utf-8"))
     oof = pd.read_csv(log_path.with_name("oof_predictions.csv"))
-    assert 0 < len(oof) < len(rows)
-    assert oof["source_index"].is_unique and oof["fold"].unique().tolist() == [1]
+    assert len(oof) == len(rows)
+    assert oof["source_index"].is_unique and set(oof["fold"]) == set(range(1, 6))
     assert oof["actual"].tolist() == [rows[index]["label"] for index in oof["source_index"]]
     assert oof.filter(like="probability:").idxmax(axis="columns").str.split(":").str[1].equals(oof["predicted"])
     cost = metrics["cost"]
+    assert run_log["llm_mode"] == ("disabled" if no_llm else "credential_missing")
+    assert set(run_log["agents"].values()) == {"fallback"}
     assert cost == run_log["cost"]
     assert cost["cpu_seconds"] > 0
     assert cost["peak_memory_mb"] > 0

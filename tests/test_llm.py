@@ -1,4 +1,4 @@
-import json
+from json import dumps
 
 import httpx
 import pytest
@@ -16,11 +16,12 @@ SCHEMA = {
 @pytest.mark.parametrize("final_reply", [None, {"reason": "Valid fallback model reply"}])
 def test_invalid_replies_retry_models_and_track_cost(monkeypatch, final_reply):
     attempts = []
+
     def post(url, *, headers, json, timeout):
         attempts.append(json["model"])
         assert json["usage"] == {"include": True}
         assert json["response_format"]["json_schema"]["strict"]
-        replies = ["{", '{"wrong": 0}', __import__("json").dumps(final_reply)]
+        replies = ["{", '{"wrong": 0}', dumps(final_reply)]
         return httpx.Response(200, request=httpx.Request("POST", url), json={
             "choices": [{"message": {"content": replies[len(attempts) - 1]}}],
             "usage": {"prompt_tokens": 20, "completion_tokens": 5, "cost": 0.00001},
