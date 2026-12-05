@@ -53,6 +53,20 @@ pip install -r requirements.txt
 Put the organiser package into `./data` (unzip `Case_3_hackathon-dataset-automl-retail*.zip` so that
 `data/data/train.csv`, `data/data/test_features.csv` and `data/baseline/evaluate.py` exist; `data/` is gitignored).
 
+### Windows (PowerShell 5.1: one command per line, no `&&`, no `make`)
+
+```powershell
+git clone https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart.git
+cd ai-hackathon-capgemini-stuttgart
+git checkout claude/dazzling-johnson-yee0js
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Expand-Archive -Path "$HOME\Downloads\Case_3_hackathon-dataset-automl-retail_1.zip" -DestinationPath .\data
+.\.venv\Scripts\python.exe -m automl run --train data\data\train.csv --test data\data\test_features.csv --target contact --budget 900 --no-llm
+```
+Calling `.\.venv\Scripts\python.exe` directly avoids the PowerShell script-execution policy of `Activate.ps1`.
+If `py` is not found, use `python` (Python 3.11-3.13 from python.org or the Microsoft Store).
+
 ### Run on the case data
 
 ```bash

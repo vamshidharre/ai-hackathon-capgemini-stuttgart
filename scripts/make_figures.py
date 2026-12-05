@@ -104,13 +104,13 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("pitch"))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    m = json.loads((a.run / "metrics.json").read_text())
-    cost = json.loads((a.run / "cost.json").read_text())
+    m = json.loads((a.run / "metrics.json").read_text(encoding="utf-8"))
+    cost = json.loads((a.run / "cost.json").read_text(encoding="utf-8"))
     baselines_vs_ours(m, a.out)
     per_class(m, a.out)
     cost_runtime(m, cost, a.out)
     if a.testbed.is_file():
-        testbed(json.loads(a.testbed.read_text()), a.out)
+        testbed(json.loads(a.testbed.read_text(encoding="utf-8")), a.out)
     print(f"figures written to {a.out}/")
 
 

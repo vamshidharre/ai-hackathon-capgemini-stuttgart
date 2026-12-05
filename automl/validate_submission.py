@@ -66,7 +66,7 @@ def main():
                             "--y-pred", str(a.submission), "--json-out", str(tmp)], capture_output=True, text=True)
         if r.returncode != 0: errors.append("official evaluate.py rejected file: " + r.stderr.strip()[-300:])
         else:
-            info["official_parser_selfscore_macro_f1"] = json.loads(tmp.read_text())["macro_f1"]; tmp.unlink()
+            info["official_parser_selfscore_macro_f1"] = json.loads(tmp.read_text(encoding="utf-8"))["macro_f1"]; tmp.unlink()
     from collections import Counter
     info["predicted_distribution"] = dict(sorted(Counter(labels).items()))
     print(json.dumps({"valid": not errors, "errors": errors, **info}, indent=1))

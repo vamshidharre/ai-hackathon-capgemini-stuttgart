@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not f.is_file():
                     print(f"no such run: {f}", file=sys.stderr)
                     return 3
-                print(f.read_text())
+                print(f.read_text(encoding="utf-8"))
             else:
                 print(leaderboard(runs))
             return 0

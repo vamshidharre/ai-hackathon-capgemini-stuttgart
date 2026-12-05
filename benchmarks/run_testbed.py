@@ -37,8 +37,8 @@ def run_one(name: str, budget: int, llm: str, runs_dir: Path, out_dir: Path) -> 
     wall = time.perf_counter() - t
     row: dict = {"dataset": name, "exit": r.returncode, "wall_s": round(wall, 1)}
     try:
-        m = json.loads((runs_dir / run_id / "metrics.json").read_text())
-        pkg = json.loads((runs_dir / run_id / "package.json").read_text())
+        m = json.loads((runs_dir / run_id / "metrics.json").read_text(encoding="utf-8"))
+        pkg = json.loads((runs_dir / run_id / "package.json").read_text(encoding="utf-8"))
     except FileNotFoundError:
         row["error"] = (r.stderr or r.stdout)[-400:]
         return row
@@ -78,7 +78,7 @@ def main() -> int:
         rows.append(row)
         print(json.dumps(row), flush=True)
     a.runs_dir.mkdir(parents=True, exist_ok=True)
-    (a.runs_dir / "testbed_summary.json").write_text(json.dumps(rows, indent=1))
+    (a.runs_dir / "testbed_summary.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     lines = ["# Reusability test bed (same command, zero code changes)", "",
              "| dataset | rows | classes | exit | CV scheme | CV macro-F1 | Dummy | DecisionTree | hold-out macro-F1 | "
              "generated tests | dropped | wall s |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -89,7 +89,7 @@ def main() -> int:
                      f"{', '.join(r.get('dropped', []))} | {r['wall_s']} |")
     ok = all(r["exit"] == 0 and r.get("tests_ok") and r.get("beats_dummy") for r in rows)
     lines += ["", f"**All green:** {'yes' if ok else 'NO'}"]
-    (a.runs_dir / "testbed_summary.md").write_text("\n".join(lines) + "\n")
+    (a.runs_dir / "testbed_summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     return 0 if ok else 1
 

@@ -25,7 +25,6 @@ import hashlib
 import json
 import os
 import platform
-import resource
 import sys
 import tempfile
 import time
@@ -37,6 +36,11 @@ from typing import Any, Iterator
 from pydantic import BaseModel
 
 from .contracts import LLMUsage
+
+try:                      # Unix only; Windows has no `resource` module
+    import resource
+except ImportError:       # pragma: no cover - exercised on Windows
+    resource = None
 
 
 def make_run_id(dataset_name: str, now: dt.datetime | None = None) -> str:
@@ -63,11 +67,29 @@ def write_json_atomic(path: Path, obj: Any) -> None:
 
 
 def peak_rss_mb() -> float:
+    if resource is None:  # Windows: peak working set via ctypes, 0 if unavailable
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class PMC(ctypes.Structure):
+                _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                            ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                            ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+            c = PMC(); c.cb = ctypes.sizeof(PMC)
+            ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+            return c.PeakWorkingSetSize / 2**20
+        except Exception:  # noqa: BLE001
+            return 0.0
     r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return r / 1024 if sys.platform != "darwin" else r / 2**20
 
 
 def cpu_seconds() -> float:
+    if resource is None:
+        return time.process_time()
     s, c = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
     return s.ru_utime + s.ru_stime + c.ru_utime + c.ru_stime
 

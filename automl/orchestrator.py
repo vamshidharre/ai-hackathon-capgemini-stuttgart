@@ -264,6 +264,6 @@ def run(s: Settings) -> RunSummary:
             llm_calls=cost["llm"]["calls"], llm_tokens=cost["llm"]["total_tokens"], llm_usd=cost["llm"]["usd"],
             wall_seconds=cost["compute"]["wall_s"], project_dir=pkg.project_dir if pkg else None)
         ctx.write("run_summary.json", summary)
-        (ctx.run_dir / "summary.md").write_text(report.render_summary(ctx.run_dir, summary, error=err))
+        (ctx.run_dir / "summary.md").write_text(report.render_summary(ctx.run_dir, summary, error=err), encoding="utf-8")
         ctx.event("run_end", status=status, exit_code=exit_code, error=err)
     return summary
