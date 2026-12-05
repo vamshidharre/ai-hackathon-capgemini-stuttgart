@@ -15,7 +15,8 @@ def _load(p: Path) -> dict | None:
 
 
 def render_summary(run_dir: Path, s: RunSummary, error: str | None = None) -> str:
-    prof, strat, tr, pkg = (_load(run_dir / f) for f in ("profile.json", "strategy.json", "train_result.json", "package.json"))
+    prof, strat, tr, pkg, met = (_load(run_dir / f) for f in ("profile.json", "strategy.json", "train_result.json",
+                                                             "package.json", "metrics.json"))
     L = [f"# Run {s.run_id}", "", f"**Status:** {s.status} (exit {s.exit_code})  ", f"**Wall time:** {s.wall_seconds:.1f}s  ",
          f"**LLM:** {s.llm_calls} calls, {s.llm_tokens} tokens, ${s.llm_usd:.4f}  "]
     if error:
@@ -28,8 +29,11 @@ def render_summary(run_dir: Path, s: RunSummary, error: str | None = None) -> st
               f"{t['n_classes']} classes, imbalance {t['imbalance_ratio']:.0f}:1), "
               f"{prof['n_duplicate_feature_rows']} duplicate feature rows"]
     if strat:
-        L += ["", f"## Strategy ({strat['source']})", f"Dropped: {', '.join(strat['drop_columns']) or 'none'}  ",
-              f"Models: {', '.join(m['name'] for m in strat['models'])}, CV folds {strat['cv_folds']}"]
+        why = strat.get("drop_reasons", {})
+        L += ["", f"## Strategy ({strat['source']})",
+              "Dropped: " + (", ".join(f"`{c}` ({why.get(c, '?')})" for c in strat["drop_columns"]) or "none") + "  ",
+              f"Imbalance treatment: {strat.get('imbalance', 'both')}, CV folds {strat['cv_folds']}  ",
+              f"Rationale: {strat.get('rationale', '')[:300]}"]
     if tr:
         L += ["", "## Results (out-of-fold)", "| model | macro-F1 | bal.acc | fit s | status |", "|---|---|---|---|---|"]
         for k, m in tr["baseline_metrics"].items():
@@ -38,7 +42,17 @@ def render_summary(run_dir: Path, s: RunSummary, error: str | None = None) -> st
             L.append(f"| {c['model']} | {c['cv_metrics']['macro_f1']:.4f} | {c['cv_metrics']['balanced_accuracy']:.4f} "
                      f"| {c['fit_seconds']:.1f} | {c['status']} |")
         o = tr["oof_metrics"]
-        L.append(f"| **ensemble {'+'.join(tr['ensemble_members'])}** | **{o['macro_f1']:.4f}** | **{o['balanced_accuracy']:.4f}** | | |")
+        L.append(f"| **final: {tr.get('model_summary') or '+'.join(tr['ensemble_members'])}** | **{o['macro_f1']:.4f}** "
+                 f"| **{o['balanced_accuracy']:.4f}** | | |")
+        L += ["", f"CV scheme: `{tr['cv_scheme']}`, fold macro-F1 {tr.get('fold_macro_f1')}"]
+    if met:
+        cv = met["cv"]
+        L += ["", "## Honest numbers", f"- strict CV ({cv.get('group_scheme')}): macro-F1 **{cv['macro_f1']:.4f}**",
+              f"- duplicate-aware CV: {cv.get('dup_aware_macro_f1')}",
+              f"- estimate for the test population: {(cv.get('test_mix_estimate') or {}).get('macro_f1')}"]
+        td = met.get("test_pred_distribution")
+        if td:
+            L.append(f"- test prediction distribution vs. training prior: max |log ratio| {td['max_abs_log_ratio']}")
     L += ["", "## Stages", "| stage | seconds |", "|---|---|"] + [f"| {k} | {v:.1f} |" for k, v in s.stages.items()]
     if pkg:
         L += ["", "## Output project", f"`{pkg['project_dir']}` - tests: {pkg['tests_summary']}"]
