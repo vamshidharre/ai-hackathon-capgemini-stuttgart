@@ -53,7 +53,7 @@ st.markdown("""
 def read_json(p: Path):
     try:
         return json.loads(p.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError):
         return None
 
 
@@ -215,7 +215,10 @@ def render_results(run_dir: Path) -> None:
     st.caption(f"CV: `{cv['scheme']}` · model: {m['model_summary']} · {m['n_model_inputs']} engineered inputs · "
                f"{m['data']['n_rows']:,} rows · {len(m['classes'])} classes")
 
-    t1, t2, t3, t4, t5 = st.tabs(["Quality", "Agents & decisions", "Data profile", "Generated project", "Raw log"])
+    t1, tl, t2, t3, t4, t5 = st.tabs(["Quality", "Learning curve", "Agents & decisions", "Data profile",
+                                      "Generated project", "Raw log"])
+    with tl:
+        learning_curve_section(run_dir)
     with t1:
         left, right = st.columns([5, 6])
         rows = [("Dummy (majority)", base["dummy_prior"]["macro_f1"], "baseline"),
@@ -334,6 +337,14 @@ def predict_demo(proj: Path, run_dir: Path | None = None) -> None:
 
 
 # --------------------------------------------------------------------------- runs & continued learning
+LINEAGE = RUNS / ".lineage"
+
+
+def get_lineage(rd: Path) -> dict:
+    """UI lineage of a run (written BEFORE the run starts, so a closed browser cannot lose it)."""
+    return read_json(LINEAGE / f"{rd.name}.json") or read_json(rd / "ui_lineage.json") or {}
+
+
 def mode_args_from(cfg: dict) -> list[str]:
     prov = (cfg or {}).get("llm_provider", "none")
     return ["--no-llm"] if prov in ("none", "", None) else ["--llm", prov]
@@ -349,6 +360,7 @@ def subset_csv(full: Path, frac: float) -> Path:
         df = pd.read_csv(full, dtype=str, keep_default_na=True).sample(frac=1.0, random_state=0)
         out.parent.mkdir(parents=True, exist_ok=True)
         df.head(max(50, int(round(frac * len(df))))).to_csv(out, index=False)
+    out.with_suffix(".json").write_text(json.dumps({"source": str(full.resolve()), "fraction": frac}), encoding="utf-8")
     return out
 
 
@@ -367,6 +379,8 @@ def launch_run(spec: dict, mode_args: list[str], n_jobs: int, budget: int, linea
     st.code(" ".join(Path(c).name if i == 0 else c for i, c in enumerate(cmd)).replace(str(REPO) + os.sep, ""),
             language="bash")
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    LINEAGE.mkdir(parents=True, exist_ok=True)
+    (LINEAGE / f"{run_id}.json").write_text(json.dumps(lineage, indent=1), encoding="utf-8")
     proc = subprocess.Popen(cmd, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
     run_dir = RUNS / run_id
     cards, timer, feed_box = st.empty(), st.empty(), st.empty()
@@ -396,7 +410,7 @@ def continue_panel(run_dir: Path, m: dict) -> None:
     st.caption("The model is retrained from scratch on old + new rows (reliable and reproducible), "
                "then compared with this run on the same test data.")
     cfg = read_json(run_dir / "config.json") or {}
-    lin = read_json(run_dir / "ui_lineage.json") or {}
+    lin = get_lineage(run_dir)
     base_job = {"mode_args": mode_args_from(cfg), "n_jobs": int(cfg.get("n_jobs", 2)), "budget": int(cfg.get("budget_s", 120))}
     test, target = cfg.get("test"), m.get("target")
     a, b = st.columns(2)
@@ -446,7 +460,7 @@ def render_comparison(old: Path, new: Path) -> None:
     mo, mn = read_json(old / "metrics.json"), read_json(new / "metrics.json")
     if not mo or not mn:
         return
-    lin = read_json(new / "ui_lineage.json") or {}
+    lin = get_lineage(new)
     ho_o, ho_n = holdout_score(old), holdout_score(new)
     dt = lambda m: {b["name"]: b["macro_f1"] for b in m["baselines"]}["decision_tree_d20"]  # noqa: E731
     rows = [("Training rows", mo["data"]["n_rows"], mn["data"]["n_rows"]),
@@ -465,6 +479,91 @@ def render_comparison(old: Path, new: Path) -> None:
         st.info(f"{key[0]}: {key[1]:.3f} → {key[2]:.3f}. With few extra rows the change can be within noise.")
 
 
+def _norm(p) -> str | None:
+    if not p:
+        return None
+    q = Path(p)
+    return str((q if q.is_absolute() else REPO / q).resolve())
+
+
+def run_source(rd: Path) -> tuple[str | None, str | None, float]:
+    cfg = read_json(rd / "config.json") or {}
+    lin = get_lineage(rd)
+    if not lin and cfg.get("train"):                      # subset file knows its origin
+        side = read_json(Path(_norm(cfg["train"])).with_suffix(".json"))
+        if side:
+            lin = {"source_train": side["source"], "fraction": side["fraction"]}
+    return _norm(lin.get("source_train") or cfg.get("train")), _norm(cfg.get("test")), float(lin.get("fraction", 1.0))
+
+
+def curve_points(run_dir: Path) -> pd.DataFrame:
+    """All finished runs on the same source data (and same test file): one point per training size (latest wins)."""
+    src, test, _ = run_source(run_dir)
+    pts = {}
+    for rd in sorted((p for p in RUNS.glob("*") if p.is_dir()), key=lambda p: p.stat().st_mtime):
+        m = read_json(rd / "metrics.json")
+        if not m or not (rd / "run_summary.json").is_file():
+            continue
+        s2, t2, frac = run_source(rd)
+        if s2 != src or t2 != test:
+            continue
+        ho = holdout_score(rd)
+        dt = {b["name"]: b["macro_f1"] for b in m["baselines"]}["decision_tree_d20"]
+        pts[m["data"]["n_rows"]] = {"rows": m["data"]["n_rows"], "share": f"{int(round(frac * 100))}%", "run": rd.name,
+                                    "Ours — strict CV": m["cv"]["macro_f1"], "DecisionTree — same CV": dt,
+                                    "Ours — hold-out (true labels)": ho["macro_f1"] if ho else None}
+    return pd.DataFrame(sorted(pts.values(), key=lambda r: r["rows"]))
+
+
+def learning_curve_section(run_dir: Path, with_button: bool = True) -> None:
+    df = curve_points(run_dir)
+    st.markdown("**Does it learn?** Score vs. number of training rows — every point is a full pipeline run on the same "
+                "dataset (same test rows for the hold-out line).")
+    if len(df) >= 1:
+        long = df.melt(id_vars=["rows", "share", "run"], var_name="series", value_name="macro_f1").dropna()
+        order = ["Ours — hold-out (true labels)", "Ours — strict CV", "DecisionTree — same CV"]
+        order = [o for o in order if o in set(long["series"])]
+        colors = {"Ours — hold-out (true labels)": "#f47230", "Ours — strict CV": BLUE, "DecisionTree — same CV": GREY}
+        base = alt.Chart(long).encode(
+            x=alt.X("rows:Q", title="training rows", scale=alt.Scale(zero=False), axis=alt.Axis(format=",d")),
+            y=alt.Y("macro_f1:Q", title="macro-F1", scale=alt.Scale(domain=[max(0, long["macro_f1"].min() - 0.05), 1])),
+            color=alt.Color("series:N", sort=order, scale=alt.Scale(domain=order, range=[colors[o] for o in order]),
+                            legend=alt.Legend(orient="top", title=None, labelLimit=320)),
+            tooltip=["series", "share", alt.Tooltip("rows:Q", format=","), alt.Tooltip("macro_f1:Q", format=".3f"), "run"])
+        chart = base.mark_line(strokeWidth=2) + base.mark_point(size=80, filled=True, stroke="white", strokeWidth=2)
+        last = long.sort_values("rows").groupby("series").tail(1)
+        labels = alt.Chart(last).mark_text(align="left", dx=8, color=INK).encode(
+            x="rows:Q", y="macro_f1:Q", text=alt.Text("macro_f1:Q", format=".3f"))
+        st.altair_chart((chart + labels).properties(height=320), use_container_width=True)
+        with st.expander("Table view"):
+            st.dataframe(df, hide_index=True, use_container_width=True)
+    src, test, _ = run_source(run_dir)
+    done = set(df["share"]) if len(df) else set()
+    todo = [f for f in (0.1, 0.25, 0.5, 0.75, 1.0) if f"{int(f * 100)}%" not in done]
+    cfg = read_json(run_dir / "config.json") or {}
+    n_rows = (read_json(run_dir / "metrics.json") or {}).get("data", {}).get("n_rows", 0)
+    big = n_rows > 20000
+    if not with_button:
+        return
+    if todo and src and Path(src).is_file():
+        st.caption(f"Missing points: {', '.join(f'{int(f*100)}%' for f in todo)}"
+                   + (" — on this large dataset each point takes several minutes." if big else " — about 20-40 s each."))
+        if st.button("📈 Build the learning curve automatically", key=f"lc_{run_dir.name}"):
+            m = read_json(run_dir / "metrics.json") or {}
+            base_job = {"mode_args": mode_args_from(cfg), "n_jobs": int(cfg.get("n_jobs", 2)),
+                        "budget": int(cfg.get("budget_s", 120))}
+            st.session_state["queue"] = [{**base_job, "spec": {"train": subset_csv(Path(src), f), "test": test,
+                                                               "target": m.get("target")},
+                                          "lineage": {"source_train": src, "fraction": f, "step": 0, "curve": True,
+                                                      "how": f"learning curve {int(f*100)}%"}} for f in todo]
+            st.session_state["queue_total"] = len(todo)
+            st.session_state["pick_reset"] = True
+            st.rerun()
+    elif len(df) < 2:
+        st.caption("Tip: start a run with 'Use only part of the training rows' at 25 %, then press "
+                   "'Add data & retrain' — the curve grows with every step.")
+
+
 # --------------------------------------------------------------------------- page
 if st.session_state.pop("pick_reset", False):
     st.session_state["pick"] = "—"
@@ -472,44 +571,117 @@ st.markdown("## ⚙️ Agentic AutoML")
 st.caption("Any tabular CSV → profiled, honestly validated, packaged and tested classifier. "
            "Python does the maths; two small LLM agents make the judgement calls on a statistics-only profile.")
 
+DESCRIPTIONS = {
+    "Retail case": ("The real hackathon data: 64,053 orders → 16 contacts.", 900,
+                    "Takes 8-15 min — for the live demo better open a finished run below."),
+    "Demo": ("3,300 messy rows with a hidden trap: a column filled in only AFTER the decision.", 60,
+             "Best live demo (~30-45 s): watch the agent catch the trap."),
+    "Messy": ("Messy rows: German dates, codes like '007', missing values, umlauts.", 60, "~25 s"),
+    "Breast": ("Medical classic: benign vs. malignant (2 classes).", 45, "~10 s"),
+    "Wine": ("Only 142 rows, 3 wine types — tiny data.", 45, "~10 s"),
+    "Handwritten": ("Handwritten digits 0-9 as 64 pixel values.", 60, "~25 s"),
+    "Upload": ("Your own CSV: one row per example, one column with the answer.", 120, "Depends on size."),
+}
+BUDGETS = {45: "45 s — quick demo", 60: "1 min — small data", 120: "2 min — default", 300: "5 min",
+           600: "10 min — large data (core)", 900: "15 min — large data, full report"}
+AGENT_HELP = {
+    "Rules only (no LLM)": "Free. Fixed rules decide (ids, constant columns, …).",
+    "Claude (Anthropic API)": "Claude Haiku judges column meaning and results. ~$0.002 per run.",
+    "OpenRouter": "Same agents via OpenRouter.",
+    "Offline mock LLM": "Offline stand-in, no internet — for rehearsals.",
+}
+
+
+def describe(choice: str) -> tuple[str, int, str]:
+    for k, v in DESCRIPTIONS.items():
+        if choice.startswith(k) or k.lower() in choice.lower():
+            return v
+    return ("", 120, "")
+
+
+def run_label(p: Path) -> str:
+    m, cfg, lin = read_json(p / "metrics.json"), read_json(p / "config.json") or {}, get_lineage(p)
+    ts = datetime.fromtimestamp(p.stat().st_mtime).strftime("%H:%M")
+    name = (m or {}).get("dataset") or p.name
+    f1 = f"F1 {m['cv']['macro_f1']:.3f}" if m else "failed"
+    agent = {"none": "rules", "anthropic": "Claude", "openrouter": "OpenRouter", "mock": "mock"}.get(cfg.get("llm_provider"), "?")
+    share = f" · {int(round(float(lin['fraction']) * 100))}%" if lin.get("fraction") not in (None, 1.0) else ""
+    return f"{ts} · {name}{share} · {f1} · {agent}"
+
+
 with st.sidebar:
-    st.markdown("### New run")
+    st.markdown("### ① Data")
     dsets = datasets()
     choice = st.selectbox("Dataset", list(dsets) + ["Upload your own CSV …"])
+    desc, rec_budget, rec_time = describe(choice)
+    st.caption(f"{desc}  \n*{rec_time}*")
     up_train = up_test = None
     if choice.startswith("Upload"):
-        up_train = st.file_uploader("Training CSV (with label column)", type=["csv"])
-        up_test = st.file_uploader("Test CSV (optional, without label)", type=["csv"])
-    target = st.text_input("Target column", value="", placeholder="auto-detect")
-    share = st.select_slider("Training data share", options=["10%", "25%", "50%", "75%", "100%"], value="100%",
-                             help="Start with part of the training rows, then use 'Continue learning' to add more.")
-    mode = st.radio("Agents", list(LLM_MODES), index=1 if key_present("anthropic") else 0)
+        up_train = st.file_uploader("Training CSV — rows WITH the answer column", type=["csv"])
+        up_test = st.file_uploader("Test CSV (optional) — same columns, WITHOUT the answer",
+                                   type=["csv"], help="Needed for a submission file and to detect how train/test were split.")
+    target = st.text_input("Column to predict", value="", placeholder="leave empty = detect automatically",
+                           help="Name of the answer column, exactly as in the CSV header. Only needed if the "
+                                "automatic detection picks the wrong column.")
+    share = st.select_slider("Use only part of the training rows", options=["10%", "25%", "50%", "75%", "100%"],
+                             value="100%", help="For the learning demo: start small, then press "
+                                                "'Add data & retrain' under the results.")
+    if share != "100%":
+        st.caption(f"Starts with {share} of the rows — add the rest later with *Continue learning*.")
+
+    st.markdown("### ② AI agents")
+    mode = st.radio("Who makes the judgement calls?", list(LLM_MODES), index=1 if key_present("anthropic") else 0,
+                    label_visibility="collapsed")
     prov = LLM_MODES[mode][-1]
-    if prov in ("anthropic", "openrouter") and not key_present(prov):
-        st.warning("No API key found in `.env` — the run will fall back to the deterministic rules.")
+    st.caption(AGENT_HELP[mode])
+    if prov in ("anthropic", "openrouter"):
+        if key_present(prov):
+            st.caption("✅ API key found in `.env`")
+        else:
+            st.warning("No API key in `.env` — this run will use the rules instead.")
+
+    st.markdown("### ③ Speed")
     cpus = os.cpu_count() or 2
-    n_jobs = st.slider("CPU cores", 1, cpus, max(1, min(cpus - 2, 6)))
-    budget = st.select_slider("Time budget (s)", options=[45, 60, 120, 300, 600, 900], value=120)
+    n_jobs = st.slider("CPU cores", 1, cpus, max(1, min(cpus - 2, 6)),
+                       help="More cores only matter for large data. Keep 1-2 free for the presentation.")
+    budget = st.select_slider("Time limit", options=list(BUDGETS), value=rec_budget, format_func=lambda v: BUDGETS[v],
+                              help="Upper limit for the whole run. The first model always finishes; optional extras "
+                                   "are skipped when time is short.")
     go = st.button("▶ Run pipeline", type="primary", use_container_width=True)
+
     st.markdown("---")
-    st.markdown("### Previous runs")
-    past = sorted([p for p in RUNS.glob("*") if (p / "run_summary.json").is_file()],
+    st.markdown("### Finished runs")
+    past = sorted([p for p in RUNS.glob("*") if p.is_dir() and (p / "run_summary.json").is_file()],
                   key=lambda p: p.stat().st_mtime, reverse=True)[:40]
-    labels = {f"{p.name}": p for p in past}
-    pick = st.selectbox("Open a finished run", ["—"] + list(labels), key="pick")
+    labels = {p.name: p for p in past}
+    pick = st.selectbox("Open a finished run (no recomputation)", ["—"] + list(labels), key="pick",
+                        format_func=lambda k: k if k == "—" else run_label(labels[k]))
 
 
 def show_run(rd: Path) -> None:
     st.markdown(f"##### Run `{rd.name}`")
     st.markdown(stage_cards(stage_state(read_jsonl(rd / "log.jsonl"), True)), unsafe_allow_html=True)
-    lin = read_json(rd / "ui_lineage.json") or {}
+    lin = get_lineage(rd)
     if lin.get("parent") and (RUNS / lin["parent"]).is_dir():
         render_comparison(RUNS / lin["parent"], rd)
     st.markdown("---")
     render_results(rd)
 
 
-if st.session_state.get("pending"):
+if st.session_state.get("queue"):
+    queue = st.session_state["queue"]
+    job = queue.pop(0)
+    total = st.session_state.get("queue_total", 1)
+    st.markdown(f"### 📈 Learning curve — run {total - len(queue)} of {total} ({job['lineage']['how']})")
+    rd = launch_run(job["spec"], job["mode_args"], job["n_jobs"], job["budget"], job["lineage"])
+    if queue:
+        st.rerun()
+    st.session_state.pop("queue", None)
+    st.markdown("---")
+    learning_curve_section(rd, with_button=False)
+    st.markdown("---")
+    render_results(rd)
+elif st.session_state.get("pending"):
     job = st.session_state.pop("pending")
     st.markdown("### 🔁 Continue learning")
     rd = launch_run(job["spec"], job["mode_args"], job["n_jobs"], job["budget"], job["lineage"])
