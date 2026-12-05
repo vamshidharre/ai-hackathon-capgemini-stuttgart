@@ -112,6 +112,27 @@ Same grouped folds; fast prep from `feature_screen.py`; pipeline settings for Li
 - HistGB + XGBoost is the only combination that beats our blend on 4/5 folds (+0.002 F1, +0.007 balanced accuracy), but: it is the best of four combinations tried (mild selection), +0.002 is below the test-set noise (~±0.01), it is 13% slower, and it needs a new dependency (`xgboost`). Not adopted on 2026-12-05; the first thing to confirm in the real pipeline if this is picked up again.
 - CatBoost: never scored on grouped folds; one CatBoost training ran ~40+ min in Antigravity's run versus ~3.5 min for our whole pipeline, so it fails the runtime criterion whatever it scores.
 
+### ExtraTrees / RandomForest (another team's setup) and automatic column pruning (jury hint), 18:10-18:27, `trees_and_pruning.py`
+Context: another team reported LightGBM macro-F1 0.9675 (0.9696 tuned) and ExtraTrees curves of 0.978-0.985; their "0.99" turned out to be accuracy, not macro-F1. Their LightGBM numbers match what a random split gives (0.9663 / 0.9673), not our grouped split. The jury asked how many columns we train on and hinted that automatically dropping unimportant columns (smaller, faster, cheaper model, no user input) is an advantage.
+
+| Model (our grouped folds, 34 columns unless stated) | Macro-F1 | Balanced acc. | Accuracy |
+| :--- | :--- | :--- | :--- |
+| ExtraTrees 500, max_features 0.45, balanced | 0.9503 | 0.9460 | 0.9908 |
+| RandomForest 500, max_features 0.35, balanced | 0.9514 | 0.9395 | 0.9922 |
+| HistGB, top 8 columns (importance ranked inside each training fold) | 0.9426 | 0.9573 | 0.9860 |
+| HistGB, top 12 columns | 0.9644 | 0.9643 | 0.9959 |
+| HistGB, top 16 columns | 0.9631 | 0.9609 | 0.9963 |
+| HistGB, top 20 columns | 0.9655 | 0.9632 | 0.9962 |
+| HistGB, top 25 columns | 0.9665 | 0.9646 | 0.9963 |
+| HistGB, all 34 columns | 0.9669 | 0.9660 | 0.9964 |
+
+- ExtraTrees/RandomForest reach 0.99 accuracy but only ~0.95 macro-F1: worse than boosting on the small contacts. The other team's 0.98+ must be accuracy or a random split.
+- Accuracy is already 0.996 for us; macro-F1 0.99 is not reachable (see the ceiling section).
+- 12 of 34 columns keep almost all the quality (0.964 vs 0.967); 8 columns are too few. Most important, averaged over folds: `assortment_wave_id`, `distributor_id`, `store_delivery_date`, `product_category_id`, `buying_office_id`, `agreement_start_date`, `compliance_check_date`, `agreement_end_date`, `sku_activation_date`, `packaging_revision_no`, `listing_effective_date`, `wave_order_qty`. Least: `listing_entry_mode`, `units_per_pack`, `distributor_hub_code`, `distribution_center_id`, `catalog_approval_type`.
+- Speed gain from pruning is small for HistGB: one-fold fit 10-11 s with 12 columns vs 12.5 s with 34 (clean re-timing; the script's own pruning timings were disturbed by CPU contention and are not valid). Cost is dominated by 16 classes × 300 iterations, not by columns.
+- The same HistGB scored 0.9646 in `xgb_blend_check.py` and 0.9669 here: the only difference is column order. So ±0.002 is noise even for a deterministic model.
+- Not adopted. If built later: a Profiler/Modeler step that ranks columns inside the training folds and keeps the smallest set within ~0.003 of the full score, reported in the model card.
+
 ## Why the ceiling is about 0.965
 - Fold-to-fold spread is ± 0.014 and seed noise ± 0.003, while the remaining gap is a handful of rows.
 - The test set has ~15,944 rows, so CONTACT_03 has only about 10 test rows. The real test score will move by about ± 0.01 by chance alone.
@@ -139,5 +160,8 @@ python experiments/toward_097/trees_run.py 800 runs/trees_800
 ```
 ```powershell
 python experiments/toward_097/xgb_blend_check.py . <folder with xgboost installed>
+```
+```powershell
+python experiments/toward_097/trees_and_pruning.py .
 ```
 `runs/` is not committed; the mix and scaling tests need a run folder that has `oof_predictions.csv`.
