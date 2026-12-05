@@ -1,0 +1,24 @@
+# Model card: {{ profile.dataset_name }}
+
+* Task: {{ profile.target.task }} classification, target `{{ target }}`, {{ profile.target.n_classes }} classes
+* Training rows: {{ profile.n_rows }} | duplicate feature rows: {{ profile.n_duplicate_feature_rows }}
+* CV scheme: {{ result.cv_scheme }}
+* Ensemble: {{ result.ensemble_members | join(", ") }}{% if result.safe_mode %} (SAFE MODE fallback){% endif %}
+
+## Cross-validated performance (out-of-fold)
+| metric | value |
+|---|---|
+| macro-F1 | {{ "%.4f" % result.oof_metrics.macro_f1 }} |
+| balanced accuracy | {{ "%.4f" % result.oof_metrics.balanced_accuracy }} |
+| weighted F1 | {{ "%.4f" % result.oof_metrics.weighted_f1 }} |
+| macro FPR | {{ "%.4f" % result.oof_metrics.macro_fpr }} |
+{% for k, v in result.baseline_metrics.items() %}| baseline {{ k }} macro-F1 | {{ "%.4f" % v.macro_f1 }} |
+{% endfor %}
+## Dropped columns
+{% for c in strategy.drop_columns %}* `{{ c }}`: {{ strategy.drop_reasons.get(c, "strategy") }}
+{% else %}* none
+{% endfor %}
+## Strategy rationale ({{ strategy.source }})
+{{ strategy.rationale }}
+
+{{ extra }}

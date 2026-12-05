@@ -1,0 +1,6 @@
+# Exact versions of the environment that trained model.joblib (python {{ python_version }}).
+# Pickled sklearn/lightgbm models are only guaranteed to load with these versions.
+{% for pkg, v in versions.items() -%}
+{{ pkg }}=={{ v }}
+{% endfor -%}
+pytest>=8

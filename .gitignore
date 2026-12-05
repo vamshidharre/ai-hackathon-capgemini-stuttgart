@@ -26,6 +26,12 @@ mlruns/
 .DS_Store
 Thumbs.db
 
-# Organizer dataset: keep out of git until Capgemini allows publishing
+# Organizer dataset & local outputs (keep out of git)
+/data
 data/
 *.zip
+output/
+!.env.example
+.pytest_cache/
+benchmarks/datasets/
+ui_uploads/

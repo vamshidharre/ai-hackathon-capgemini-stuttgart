@@ -1,0 +1,3 @@
+Diagnose the candidate using the grouped fold scores and the two same-fold baselines. Python supplies the hard gate. A candidate at or below DecisionTree macro-F1 or with zero F1 for a class supported by at least 20 training rows cannot be accepted.
+
+Choose one action from the response schema. For collapsed macro-F1 with absent class weighting and substantial imbalance, choose switch_class_weights. When a balanced candidate passes the gate, accept unless the data supply specific evidence for a refinement. Use an empty columns list except for drop_columns or treat_as_categorical, and family "none" except for fall_back_to. Supply a short diagnosis and concise reasons tied to measured outcomes. The class identifiers in the summary are aliases.
