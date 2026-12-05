@@ -71,13 +71,13 @@
     <li class="link" style="--i:4" aria-hidden="true"></li>
     <li class="node node-io node-out" style="--i:5"><span class="node-name">Fertiges Projekt</span><span class="node-sub">getestet, lauffähig</span></li>
   </ol>
-  <p>Agenten entscheiden, was die Daten bedeuten. Python rechnet.<br>Fällt ein Agent aus, greift eine sichere Regel.</p>
+  <p>Agenten (Claude Haiku 5.5 über OpenRouter) entscheiden, was die Daten bedeuten. Python rechnet.<br>Fällt ein Agent aus, greift eine sichere Regel.</p><!-- orchestrator/config.py: LLM_MODEL = "anthropic/claude-haiku-5.5"; run logs: all 4 agents "llm" -->
   <p class="privacy">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
     Die KI sieht nur Spaltennamen und Statistiken, nie Zeilen oder Zellwerte.<!-- docs/results_for_pitch.md "What to say about the agents"; STATUS.md "Data residency" -->
   </p>
   <aside class="notes" data-time="0:40 – 1:40">
-    Ein Agent liest die Daten, einer wählt das Modell, einer prüft, dass das Modell nicht kaputt ist, einer verpackt es.
+    Ein Agent liest die Daten, einer wählt das Modell, einer prüft, dass das Modell nicht kaputt ist, einer verpackt es. Alle vier nutzen Claude Haiku 5.5 über OpenRouter.
     Agenten entscheiden über die Bedeutung, Python macht die ganze Mathematik. Eine feste Zustandsmaschine führt die Schritte der Reihe nach aus.
     Fällt ein Agent aus, läuft in ein Timeout oder antwortet Unsinn, greift eine sichere Regel. Ein Lauf scheitert also nie an der KI.
     Datenschutz: Die KI sieht nur Spaltennamen, Statistiken und das Datenwörterbuch. Keine Zeilen, keine Zellwerte.
@@ -90,26 +90,27 @@
   <div class="demo">
     <div class="screen">
       <video id="demo-video" src="demo.mp4" controls playsinline preload="metadata"></video>
-      <!-- Wird angezeigt, solange demo.mp4 fehlt: Wiedergabe des erzwungenen Demo-Laufs 1.
-           Zeiten: docs/solo_timings.md, Tabelle "Demo 1" (kumuliert, Lauf 20261205T142303Z-bb1007e6).
-           Scores: docs/results_for_pitch.md "The demo" und docs/solo_timings.md (Demo 1: 0.9669).
-           Entfernte Spalten: orchestrator/prompts/profiler.md; Datenwörterbuch: row_id ist "not a predictive feature".
-           3 Tests: orchestrator/templates/test_inference.py; STATUS.md "3 packaged tests passed". -->
+      <!-- Wird angezeigt, solange demo.mp4 fehlt: Wiedergabe des Demo-Laufs aus dem Video.
+           Lauf 20261205T180614Z-ad7f3842 (runs/…/run_log.json), Zeiten = kumulierte stage_seconds:
+           profile 4.96, model_selection 1.84, cross_validate 15.76, evaluate 2.41, cross_validate_refinement 2.90,
+           evaluate_refinement 2.32, oof+predictions+package 0.84, pytest 6.43; wall 37.49 s.
+           Scores: Runde 0 LightGBM ungewichtet 0.1899 (abgelehnt), Runde 1 LightGBM balanced 0.9704 (akzeptiert).
+           Entfernt: row_id ("Per-row identifier"), 3 fast konstante Spalten. 3 Tests bestanden (Video: "3 passed"). -->
       <div class="runlog" aria-label="Wiedergabe eines aufgezeichneten Demo-Laufs">
         <div class="runlog-bar"><i></i><i></i><i></i><span>automl · Demo&#8209;Lauf</span><span class="rec">Aufzeichnung</span></div>
         <ol class="runlog-lines">
           <li><time>00,0</time><b>Start</b><span>Demo&#8209;Modus · ein gruppierter Fold</span></li>
-          <li><time>04,5</time><b>Profiler</b><span>entfernt <code>row_id</code>: kein Vorhersagemerkmal</span></li>
-          <li><time>04,5</time><b>Profiler</b><span>entfernt fast konstante Spalten</span></li>
-          <li><time>06,1</time><b>Modeler</b><span>erzwungen: LightGBM, ungewichtet</span></li>
-          <li><time>21,2</time><b>CV</b><span>auf einem gruppierten Fold trainiert</span></li>
-          <li class="bad"><time>23,5</time><b>Evaluator</b><span>Macro&#8209;F1 unter 0,25 → <em>abgelehnt</em></span></li>
-          <li><time>23,5</time><b>Evaluator</b><span>Fix: Klassengewichte aktivieren</span></li>
-          <li><time>26,2</time><b>CV</b><span>prüft das reparierte Modell</span></li>
-          <li class="good"><time>28,4</time><b>Evaluator</b><span>Macro&#8209;F1 0,967 → <em>akzeptiert</em></span></li>
-          <li><time>31,6</time><b>Packager</b><span>Projekt + verständliche Model Card</span></li>
+          <li><time>05,0</time><b>Profiler</b><span>entfernt <code>row_id</code>: kein Vorhersagemerkmal</span></li>
+          <li><time>05,0</time><b>Profiler</b><span>entfernt 3 fast konstante Spalten</span></li>
+          <li><time>06,8</time><b>Modeler</b><span>erzwungen: LightGBM, ungewichtet</span></li>
+          <li><time>22,6</time><b>CV</b><span>auf einem gruppierten Fold trainiert</span></li>
+          <li class="bad"><time>25,0</time><b>Evaluator</b><span>Macro&#8209;F1 0,190 → <em>abgelehnt</em></span></li>
+          <li><time>25,0</time><b>Evaluator</b><span>Fix: Klassengewichte aktivieren</span></li>
+          <li><time>27,9</time><b>CV</b><span>prüft das reparierte Modell</span></li>
+          <li class="good"><time>30,2</time><b>Evaluator</b><span>Macro&#8209;F1 0,970 → <em>akzeptiert</em></span></li>
+          <li><time>31,0</time><b>Packager</b><span>Projekt + verständliche Model Card</span></li>
           <li class="good"><time>37,5</time><b>pytest</b><span>3 Tests bestanden</span></li>
-          <li><time>38,1</time><b>fertig</b><span>38,1 s von Anfang bis Ende</span></li>
+          <li><time>37,5</time><b>fertig</b><span>37,5 s von Anfang bis Ende</span></li>
         </ol>
       </div>
     </div>
@@ -123,7 +124,7 @@
   <aside class="notes" data-time="1:40 – 3:15">
     Live-Lauf oder das Backup-Video (P drücken oder auf das Video klicken). Ohne Video spielt die Folie das Log eines echten Demo-Laufs ab.
     Auf drei Dinge zeigen: (a) Der Profiler erklärt, welche Spalten er entfernt hat und warum;
-    (b) der Evaluator lehnt das kaputte Modell ab (unter 0,25) und aktiviert Klassengewichte, zurück auf etwa 0,97;
+    (b) der Evaluator lehnt das kaputte Modell ab (0,19, ungewichtetes LightGBM) und aktiviert Klassengewichte: 0,97;
     (c) die Tests des erzeugten Projekts laufen durch.
     Die ganze Demo dauert etwa 40 Sekunden. Das Video ist gekürzt (23 s Training übersprungen) und läuft 24 Sekunden.
   </aside>
@@ -136,32 +137,33 @@
     <div class="huge" data-count="0.96" data-decimals="2">0,96</div><!-- docs/results_for_pitch.md: "about 0.96" (0.961–0.966 across four runs); presentation/PROMPT_for_pitch_site.md: "Show it as 0.96"; docs/experiments_toward_097.md: 0.97 not reached, nothing adopted -->
     <p class="big-line">Macro&#8209;F1 auf den echten Daten.<br><span class="muted">Offizielle Baseline: 0,91.</span><!-- docs/results_for_pitch.md: 0.912 ± 0.009; PRESENTATION_GUIDE.md §3: 0.91 --></p>
   </div>
-  <div class="bars" role="img" aria-label="Macro-F1: größten Kontakt raten 0,05, offizielle Baseline 0,91, unsere Pipeline 0,96">
+  <div class="bars" role="img" aria-label="Macro-F1: Dummy (häufigster Kontakt) 0,05, Entscheidungsbaum Tiefe 20 (offizielle Baseline) 0,91, unser Blend aus LightGBM und HistGB 0,96">
     <div class="bar-row" style="--v:0.05; --d:0">
-      <span class="bar-label">Größten Kontakt raten</span>
+      <span class="bar-label">Dummy: häufigster Kontakt</span>
       <span class="bar-track"><span class="bar-fill muted"></span></span>
-      <span class="bar-value">0,05</span><!-- docs/results_for_pitch.md: majority 0.050 -->
+      <span class="bar-value">0,05</span><!-- run 20261205T173251Z-1e67db6b: dummy 0.0500 -->
     </div>
     <div class="bar-row" style="--v:0.912; --d:1">
-      <span class="bar-label">Offizielle Baseline</span>
+      <span class="bar-label">Entscheidungsbaum, Tiefe 20 (offizielle Baseline)</span>
       <span class="bar-track"><span class="bar-fill muted"></span></span>
-      <span class="bar-value">0,91</span><!-- docs/results_for_pitch.md: 0.912 -->
+      <span class="bar-value">0,91</span><!-- run 20261205T173251Z-1e67db6b: decision_tree 0.9115 ± 0.0092 -->
     </div>
     <div class="bar-row is-ours" style="--v:0.96; --d:2">
-      <span class="bar-label">Unsere Pipeline</span>
+      <span class="bar-label">Unser Blend: LightGBM + HistGB</span>
       <span class="bar-track"><span class="bar-fill"></span></span>
-      <span class="bar-value">0,96</span><!-- docs/results_for_pitch.md: about 0.96 -->
+      <span class="bar-value">0,96</span><!-- live full runs 0.961–0.966; newest run 20261205T173251Z-1e67db6b: blend 0.9637 ± 0.0156 -->
     </div>
   </div>
   <div class="stats">
-    <div class="stat"><span class="stat-num">3,5 Min.</span><span class="stat-label">pro Komplettlauf</span></div><!-- docs/solo_timings.md: 193.68–209.09 s; docs/results_for_pitch.md "about 3.5 min" -->
-    <div class="stat"><span class="stat-num">0,0017 $</span><span class="stat-label">KI&#8209;Kosten pro Lauf</span></div><!-- docs/results_for_pitch.md "about $0.0017" -->
-    <div class="stat"><span class="stat-num">0,02 €</span><span class="stat-label">Rechenkosten pro Lauf</span></div><!-- docs/results_for_pitch.md "about €0.02" -->
+    <div class="stat"><span class="stat-num">3,5 Min.</span><span class="stat-label">pro Komplettlauf</span></div><!-- docs/solo_timings.md: 193.68–209.09 s; newest live run 200.7 s -->
+    <div class="stat"><span class="stat-num">0,0015 €</span><span class="stat-label">KI&#8209;Kosten pro Lauf</span></div><!-- run 20261205T173251Z-1e67db6b: cost.llm.cost_eur 0.00152 (4 calls, 10,929 tokens) -->
+    <div class="stat"><span class="stat-num">0,02 €</span><span class="stat-label">Rechenkosten pro Lauf</span></div><!-- run 20261205T173251Z-1e67db6b: compute_cost_eur_estimate 0.0184 (0.46 vCPU-h × 0.04 €) -->
   </div>
   <aside class="notes" data-time="3:15 – 3:50">
     Der Score ist Macro-F1: der Durchschnitt über alle 16 Kontakte, kleine Kontakte zählen also genauso viel wie große.
-    Wir erreichen etwa 0,96 (0,961 bis 0,966 über vier Live-Läufe), gegenüber 0,91 für die offizielle Entscheidungsbaum-Baseline. Den größten Kontakt zu raten ergibt 0,05.
-    Ein Komplettlauf dauert etwa dreieinhalb Minuten. Die KI kostet etwa 0,0017 Dollar pro Lauf, weniger als ein Fünftel Cent. Rechenkosten etwa 2 Euro-Cent.
+    Unser Modell ist ein Blend: der Mittelwert aus LightGBM und HistGradientBoosting, beide mit Klassengewichten.
+    Wir erreichen etwa 0,96 (0,961 bis 0,966 über fünf Live-Läufe, zuletzt 0,964), gegenüber 0,91 für die offizielle Baseline, einen Entscheidungsbaum mit Tiefe 20. Ein Dummy, der immer den häufigsten Kontakt rät, erreicht 0,05.
+    Ein Komplettlauf dauert etwa dreieinhalb Minuten. Die KI kostet etwa 0,0015 Euro pro Lauf, weniger als ein Fünftel Cent. Rechenkosten etwa 2 Euro-Cent.
     Ehrlichkeits-Satz: „Testet man die offizielle Baseline auf die einfache Art, sieht sie nach 0,95 aus. Richtig getestet sind es 0,91. Wir zeigen die richtigen Zahlen.“
   </aside>
 </section>
@@ -171,7 +173,7 @@
   <p class="section"><b>05</b> So wurde das Training besser</p>
   <h2>Vom Entscheidungsbaum zum Blend.</h2>
   <div class="train">
-    <ol class="train-steps" aria-label="Macro-F1 je Trainingsschritt: Entscheidungsbaum 0,912; LightGBM Standard 0,06 bis 0,13; mit Klassengewichten 0,960; Blend mit HistGB 0,965">
+    <ol class="train-steps" aria-label="Macro-F1 je Trainingsschritt: Entscheidungsbaum 0,912; LightGBM Standard 0,06 bis 0,13; mit Klassengewichten 0,960; Blend mit HistGB 0,964">
       <li class="train-row" style="--v:0.912; --d:0">
         <span class="train-label"><b>Entscheidungsbaum</b><small>Tiefe 20 · offizielle Baseline</small></span>
         <span class="bar-track"><span class="bar-fill muted"></span></span>
@@ -190,11 +192,11 @@
         <span class="bar-value">0,960</span><!-- STATUS.md: LightGBM balanced 400 trees 0.960 ± 0.014 (paired folds 0.9598) -->
         <span class="train-delta">+0,048</span>
       </li>
-      <li class="train-row is-ours" style="--v:0.965; --d:3">
+      <li class="train-row is-ours" style="--v:0.964; --d:3">
         <span class="train-label"><b>+ HistGB&#8209;Blend</b><small>+ HistGB, 300 Runden</small></span>
         <span class="bar-track"><span class="bar-fill"></span></span>
-        <span class="bar-value">0,965</span><!-- docs/solo_timings.md: solo runs 0.9650 / 0.9656 / 0.9645; docs/results_for_pitch.md: blend won 4 of 5 folds (0.9645 vs 0.9598) -->
-        <span class="train-delta">+0,005</span>
+        <span class="bar-value">0,964</span><!-- same folds as the 0.960 row: blend 0.9645 vs LightGBM 0.9598, won 4 of 5 folds (docs/results_for_pitch.md; run 20261205T164249Z-40ba7a8d: 0.9645) -->
+        <span class="train-delta">+0,004</span>
       </li>
     </ol>
     <ul class="why-points train-rejected">
@@ -210,7 +212,7 @@
     Start: der offizielle Entscheidungsbaum mit 0,912.
     LightGBM mit Standard-Einstellungen bricht ein (0,06 bis 0,13), weil es die kleinen Kontakte ignoriert.
     Mit Klassengewichten („balanced“) und 400 Bäumen: 0,960.
-    Dazu ein zweites Modell, HistGradientBoosting mit 300 Runden; wir mitteln die Wahrscheinlichkeiten: etwa 0,965 in drei Solo-Läufen. Der eingereichte Lauf hatte 0,961, deshalb sagen wir „etwa 0,96“.
+    Dazu ein zweites Modell, HistGradientBoosting mit 300 Runden; wir mitteln die Wahrscheinlichkeiten: 0,964 auf denselben Folds. Der eingereichte Lauf hatte 0,961, deshalb sagen wir „etwa 0,96“.
     Unsere Regel: Eine Änderung kommt nur rein, wenn der Mittelwert steigt und sie mindestens 4 von 5 Folds gewinnt. Early Stopping, mehr Bäume, neue Merkmale und ein XGBoost-Blend haben das nicht geschafft.
   </aside>
 </section>
@@ -220,20 +222,19 @@
   <p class="section"><b>06</b> Warum Agenten statt Skript?</p>
   <h2>Agenten erhöhen den Score nicht.<br>Sie verhindern, dass er einbricht.</h2>
   <div class="why">
-    <svg class="collapse-chart" viewBox="0 0 900 470" role="img" aria-label="Mit einer falschen Einstellung fällt das Modell unter 0,25 Macro-F1, weit unter die Baseline von 0,91. Der Evaluator blockiert es und kommt zurück auf 0,97.">
+    <svg class="collapse-chart" viewBox="0 0 900 470" role="img" aria-label="LightGBM ohne Klassengewichte fällt auf 0,19 Macro-F1, weit unter die Baseline von 0,91. Der Evaluator blockiert es, aktiviert Klassengewichte und kommt auf 0,97.">
       <!-- y-Skala: Score 0 → y=400, Score 1 → y=40 (360 px pro 1,0) -->
       <line class="axis" x1="60" y1="400" x2="880" y2="400"/>
       <!-- offizielle Baseline 0.912 → y = 400 - 0.912*360 = 71.7 -->
       <line class="baseline-line" x1="60" y1="71.7" x2="880" y2="71.7"/>
       <text class="chart-note" x="64" y="56" text-anchor="start">offizielle Baseline 0,91</text><!-- docs/results_for_pitch.md: 0.912 -->
 
-      <!-- Balken A: Demo-Einbruch 0.12–0.25 (drei Demos: 0.12, 0.20, 0.25). solide bis 0.12 (y=356.8), hell bis 0.25 (y=310) -->
+      <!-- Balken A: Demo-Lauf aus dem Video (20261205T180614Z-ad7f3842), LightGBM ungewichtet 0.1899 → y = 400 - 0.19*360 = 331.6 -->
       <g class="bar-a">
-        <rect class="bar-solid" x="130" y="356.8" width="200" height="43.2"/>
-        <rect class="bar-range" x="130" y="310" width="200" height="46.8"/>
+        <rect class="bar-solid" x="130" y="331.6" width="200" height="68.4"/>
       </g>
-      <text class="chart-value" x="230" y="292" text-anchor="middle">unter 0,25</text><!-- docs/results_for_pitch.md "The demo": 0.12–0.25 -->
-      <text class="chart-label" x="230" y="447" text-anchor="middle">Eine falsche Einstellung</text>
+      <text class="chart-value" x="230" y="314" text-anchor="middle">0,19</text>
+      <text class="chart-label" x="230" y="447" text-anchor="middle">LightGBM ohne Klassengewichte</text>
 
       <!-- Evaluator-Pfeil -->
       <path class="eval-arrow" d="M365 300 C 435 270, 475 170, 560 150"/>
@@ -243,8 +244,8 @@
 
       <!-- Balken B: repariert 0.97 → y = 400 - 0.97*360 = 50.8 -->
       <rect class="bar-b" x="590" y="50.8" width="200" height="349.2"/>
-      <text class="chart-value on-bar value-b" x="690" y="112" text-anchor="middle">0,97</text><!-- docs/results_for_pitch.md: 0.966–0.970; PROMPT_for_pitch_site.md "about 0.97" -->
-      <text class="chart-label" x="690" y="447" text-anchor="middle">Nach dem Evaluator</text>
+      <text class="chart-value on-bar value-b" x="690" y="112" text-anchor="middle">0,97</text><!-- run 20261205T180614Z-ad7f3842: LightGBM balanced 0.9704 -->
+      <text class="chart-label" x="690" y="447" text-anchor="middle">Mit Klassengewichten</text>
     </svg>
     <ul class="why-points">
       <li><strong>Repariert kaputte Modelle.</strong>Eine falsche Einstellung, und der Score bricht ein.</li>
@@ -254,7 +255,7 @@
   </div>
   <aside class="notes" data-time="4:15 – 5:00">
     Ehrlich sein: Die Agenten erhöhen den Score nicht. Er ist mit und ohne sie gleich (0,9601 mit Datenwörterbuch, 0,9598 ohne).
-    Ihr Wert: Das beste Modell ist eine Einstellung vom Absturz entfernt. Ohne Klassengewichte fällt es unter 0,25. Unser Evaluator erkennt das und kommt zurück auf etwa 0,97.
+    Ihr Wert: Das beste Modell ist eine Einstellung vom Absturz entfernt. LightGBM ohne Klassengewichte fällt im Demo-Lauf auf 0,19. Unser Evaluator erkennt das, aktiviert Klassengewichte und kommt auf 0,97.
     Der Profiler erkennt Datenlecks: In unserer Fallen-Datei hat er eine eingebaute Spalte selbst entfernt, mit der Begründung „eine nachgelagerte Aktion nach der Rücksendung“ (Zitat auf der Folie im englischen Original).
     Jede Entscheidung kommt mit einer Begründung in Klartext, und es funktioniert ohne Änderungen mit jeder Tabelle.
     Und ist die KI abgeschaltet, erreichen die sicheren Regeln trotzdem 0,9645. Die Pipeline fällt nie aus.
@@ -266,10 +267,10 @@
   <p class="section"><b>07</b> Funktioniert mit jeder Tabelle</p>
   <h2>Gleicher Befehl. Kein neuer Code.</h2>
   <div class="legend" aria-hidden="true">
-    <span><i class="sw sw-ours"></i>Unsere Pipeline</span>
-    <span><i class="sw sw-base"></i>Entscheidungsbaum wie offizielle Baseline</span>
+    <span><i class="sw sw-ours"></i>Unser Blend (LightGBM + HistGB)</span>
+    <span><i class="sw sw-base"></i>Entscheidungsbaum, Tiefe 20 (wie offizielle Baseline)</span>
   </div>
-  <div class="reuse" role="img" aria-label="Macro-F1, unsere Pipeline gegen Entscheidungsbaum: Retail-Fall 0,96 zu 0,91; Adult Income 0,80 zu 0,76; Car Evaluation 0,98 zu 0,95; Fallen-Datei 0,40 zu 0,37">
+  <div class="reuse" role="img" aria-label="Macro-F1, unser Blend aus LightGBM und HistGB gegen Entscheidungsbaum: Retail-Fall 0,96 zu 0,91; Adult Income 0,80 zu 0,76; Car Evaluation 0,98 zu 0,95; Fallen-Datei 0,40 zu 0,37">
     <!-- alle Werte: docs/results_for_pitch.md "Works on other tables" (Blend), auf 2 Nachkommastellen wie in PRESENTATION_GUIDE.md §3 -->
     <div class="reuse-row" style="--d:0">
       <span class="reuse-label">Retail&#8209;Fall<small>16 Klassen</small></span>
