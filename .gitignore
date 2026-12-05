@@ -25,3 +25,7 @@ mlruns/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Organizer dataset: keep out of git until Capgemini allows publishing
+data/
+*.zip
