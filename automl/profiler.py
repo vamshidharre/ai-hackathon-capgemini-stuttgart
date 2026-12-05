@@ -35,8 +35,10 @@ def infer_kind(s: pd.Series, n_rows: int) -> tuple[ColumnKind, dict]:
     nn = s.dropna()
     nu = int(nn.nunique())
     extras: dict = {}
-    if nu <= 1:
-        return ColumnKind.constant, extras
+    if nu == 0 or (nu == 1 and len(nn) == len(s)):
+        return ColumnKind.constant, extras          # one value and no missing cells
+    if nu == 1:
+        return ColumnKind.binary, extras            # value vs. missing: the missingness itself can carry signal
     if is_bool_dtype(s) or nu == 2:
         return ColumnKind.binary, extras
     if is_numeric_dtype(s):
@@ -118,14 +120,21 @@ def profile_dataframe(df: pd.DataFrame, target: str, id_col: str | None, *, data
             c.flags.append(f"duplicate_of:{seen[hv]}")
         else:
             seen.setdefault(hv, c.name)
-    from .leakage import LEAK_F1, single_feature_scan
+    from .leakage import LEAK_F1, LEAK_MARGIN, MIN_ROWS_FOR_DROP, single_feature_scan
     skip = [c.name for c in cols if c.kind in (ColumnKind.identifier, ColumnKind.constant)]
     scan = single_feature_scan(df, target, exclude=[id_col, *skip] if id_col else skip)
+    ranked = sorted(scan.values(), reverse=True)
+    second = ranked[1] if len(ranked) > 1 else 0.0
     for c in cols:
         if c.name in scan:
             c.target_assoc = scan[c.name]
-            if scan[c.name] >= LEAK_F1:
+            # leak = ONE column alone is near-perfect AND far ahead of every other column; several strong
+            # columns (iris petals) are just an easy dataset -> only flagged for the LLM, never hard-dropped
+            if (scan[c.name] >= LEAK_F1 and scan[c.name] == ranked[0] and scan[c.name] - second >= LEAK_MARGIN
+                    and n >= MIN_ROWS_FOR_DROP):
                 c.flags.append("leak_suspect")
+            elif scan[c.name] >= LEAK_F1:
+                c.flags.append("strong_single_feature")
     feat = [c for c in df.columns if c not in (target, id_col)]
     h = pd.util.hash_pandas_object(df[feat], index=False)
     dup_mask = h.duplicated(keep=False)

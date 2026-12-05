@@ -84,3 +84,25 @@ def test_mean_ensemble_roundtrip_and_alignment(tmp_path):
     again = joblib.load(tmp_path / "m.joblib")
     assert np.allclose(again.predict_proba(df), p)
     assert set(model.predict(df)) <= set(labels)
+
+
+def test_single_value_plus_missing_is_not_constant():
+    n = 5000
+    df = pd.DataFrame({"approval": ["YES"] * (n - 100) + [None] * 100, "always": ["A"] * n,
+                       "y": ["a", "b"] * (n // 2)})
+    p = profile_dataframe(df, "y", None, dataset_name="x", file_sha256="x", sep=",", encoding="utf-8")
+    kinds = {c.name: c.kind for c in p.columns}
+    assert kinds["approval"] == ColumnKind.binary and kinds["always"] == ColumnKind.constant
+
+
+def test_leak_rule_needs_one_dominant_column():
+    from sklearn.datasets import load_iris
+    iris = load_iris(as_frame=True).frame
+    p = profile_dataframe(as_csv_strings(iris), "target", None, dataset_name="iris", file_sha256="x", sep=",",
+                          encoding="utf-8")
+    assert not any("leak_suspect" in c.flags for c in p.columns)        # two strong petal columns: not a leak
+    rng = np.random.default_rng(0)
+    y = rng.choice(["a", "b", "c"], 3000)
+    df = pd.DataFrame({"x": rng.normal(size=3000).astype(str), "copy": np.where(rng.random(3000) < 0.97, y, "?"), "y": y})
+    p2 = profile_dataframe(df, "y", None, dataset_name="l", file_sha256="x", sep=",", encoding="utf-8")
+    assert "leak_suspect" in next(c for c in p2.columns if c.name == "copy").flags

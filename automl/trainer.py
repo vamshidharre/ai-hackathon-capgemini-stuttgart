@@ -252,7 +252,7 @@ def train(data: TrainData, strategy: Strategy, budget: Budget, run_dir: Path, se
     if not members or (dt_ok and score(baselines["dtree"]) > score(blend_m)):
         members, blend = ["dtree"], dt_oof
         blend_m = compute_metrics(labels[data.y], labels[dt_oof.argmax(1)], data.labels)
-    safe_mode = members == ["dtree"]
+    safe_mode = not oofs                 # no boosted candidate survived (a fairly winning tree is not degraded)
     fold_f1 = [compute_metrics(data.y[va], blend[va].argmax(1), with_confusion=False).macro_f1 for _, va in splits]
     log("metric", name="ensemble", members=members, macro_f1=round(blend_m.macro_f1, 4),
         bal_acc=round(blend_m.balanced_accuracy, 4))
