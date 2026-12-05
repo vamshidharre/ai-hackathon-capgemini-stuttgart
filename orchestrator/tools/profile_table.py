@@ -8,7 +8,7 @@ from automl_runtime.preprocessing import parse_dates
 
 def profile_table(table, target):
     profile = {"rows": len(table), "target": target, "columns": {}}
-    for column in table.drop(columns=target):
+    for column in table if target is None else table.drop(columns=target):
         series = table[column]
         counts = series.value_counts()
         observed = int(counts.sum())
@@ -35,6 +35,8 @@ def profile_table(table, target):
             "far_future_dates": sentinel_count,
         }
 
+    if target is None:
+        return profile
     counts = [int(count) for count in table[target].value_counts()]
     profile["class_balance"] = {
         "classes": len(counts),

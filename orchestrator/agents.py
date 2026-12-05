@@ -1,9 +1,16 @@
-"""Deterministic agent responses and the contracts they satisfy."""
+"""Agent decisions and the deterministic fallbacks."""
+
+from datetime import date
 
 from orchestrator.config import DEMO_PARAMS, LIGHTGBM_PARAMS, MIN_GATE_SUPPORT
+from orchestrator.schemas import PROFILER
+
+PRIMARY_TRANSFORMS = {"drop", "categorical", "date_to_days"}
+DERIVED_ARITY = {"missing_indicator": 1, "date_diff": 2, "date_in_window": 3,
+                 "sentinel_flag": 2, "equals": 2}
 
 
-def profiler_agent(profile):
+def fallback_profile(profile):
     columns = {}
     identifier = None
     for column, stats in profile["columns"].items():
@@ -25,6 +32,88 @@ def profiler_agent(profile):
         "agent": "fallback", "target": profile["target"],
         "id_column": identifier, "columns": columns,
     }
+
+
+def is_iso_date(value):
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
+
+
+def profiler_agent(profile, ask=None, dictionary=""):
+    compact = {
+        name: {key: stats[key] for key in (
+            "dtype", "missing_percent", "cardinality", "near_constant", "unique_per_row", "is_date", "far_future_dates",
+        )}
+        for name, stats in profile["columns"].items()
+    }
+    for stats in compact.values():
+        stats["missing_percent"] = round(stats["missing_percent"], 3)
+    reply = ask("profiler", {
+        "rows": profile["rows"], "target": profile["target"],
+        "columns": compact, "data_dictionary": dictionary,
+    }, PROFILER) if ask else None
+    if reply is None:
+        return fallback_profile(profile)
+    target = profile["target"] or reply["target"]
+    if target is None or (profile["target"] is None and target not in compact):
+        return {**fallback_profile(profile), "rejected": ["Target suggestion omitted or unknown"]}
+
+    columns = {name: stats for name, stats in profile["columns"].items() if name != target}
+    plan = fallback_profile({**profile, "target": target, "columns": columns})
+    plan.update(agent="llm", derived={}, suspected_leakage=[], rejected=[])
+    if reply["target"] is not None and reply["target"] != target:
+        plan["rejected"].append("Ignored a suggestion to replace the explicit target")
+    derived_items = []
+    for item in reply["transforms"]:
+        action, args = item["transform"], item["arguments"]
+        if action in DERIVED_ARITY:
+            derived_items.append(item)
+            continue
+        if action not in PRIMARY_TRANSFORMS or len(args) != 1 or args[0] not in columns:
+            plan["rejected"].append("Skipped a transform with unknown operation, column, arity, or target reference")
+        elif not item["reason"].strip():
+            plan["rejected"].append(f"Skipped {action} on {args[0]} because its reason was empty")
+        elif args[0] == plan["id_column"] and action != "drop":
+            plan["rejected"].append(f"Skipped {action} on the row identifier")
+        elif action == "date_to_days" and not columns[args[0]]["is_date"]:
+            plan["rejected"].append(f"Skipped date_to_days on non-date column {args[0]}")
+        else:
+            plan["columns"][args[0]] = {"transform": action, "reason": item["reason"]}
+
+    for item in derived_items:
+        action, args = item["transform"], item["arguments"]
+        sources = args
+        if action == "sentinel_flag" or (action == "date_in_window" and all(map(is_iso_date, args[1:]))):
+            sources = args[:1]
+        date_sources = sources if action in {"date_diff", "date_in_window", "sentinel_flag"} else ()
+        if (
+            len(args) != DERIVED_ARITY[action]
+            or any(name not in columns or name == plan["id_column"] for name in sources)
+            or any(not columns[name]["is_date"] for name in date_sources)
+            or (action == "sentinel_flag" and not is_iso_date(args[1]))
+            or (action == "date_in_window" and len(sources) == 1 and args[1] > args[2])
+            or not item["reason"].strip()
+            or len(plan["derived"]) >= 20
+        ):
+            plan["rejected"].append(f"Skipped {action} with invalid arguments, blank reason, or exhausted feature limit")
+            continue
+        number = len(plan["derived"]) + 1
+        name = f"derived_{number}_{action}"
+        while name in columns:
+            name += "_"
+        plan["derived"][name] = {**item, "sources": sources}
+
+    for item in reply["suspected_leakage"]:
+        if item["column"] in columns and item["reason"].strip():
+            plan["suspected_leakage"].append(item)
+        else:
+            plan["rejected"].append("Skipped leakage suggestion with unknown column or blank reason")
+    if all(spec["transform"] == "drop" for spec in plan["columns"].values()) and not plan["derived"]:
+        return {**fallback_profile({**profile, "target": target, "columns": columns}),
+                "rejected": [*plan["rejected"], "Plan removed every usable feature"]}
+    return plan
 
 
 def modeler_agent(request):
@@ -90,7 +179,7 @@ def validate_feature_plan(plan, profile):
         )
     ):
         raise ValueError("Invalid feature plan from profiler")
-    if all(spec["transform"] == "drop" for spec in columns.values()):
+    if all(spec["transform"] == "drop" for spec in columns.values()) and not plan.get("derived"):
         raise ValueError("The feature plan has no usable features")
 
 

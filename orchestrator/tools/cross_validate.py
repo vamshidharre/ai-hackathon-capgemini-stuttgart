@@ -15,7 +15,7 @@ from orchestrator.tools.evaluate import baseline_models, classification_scores, 
 def build_model(plan, model_spec):
     transforms = {column: spec["transform"] for column, spec in plan["columns"].items()}
     return Pipeline([
-        ("features", PrepareFeatures(transforms)),
+        ("features", PrepareFeatures(transforms, plan.get("derived"))),
         ("classifier", LGBMClassifier(**model_spec["params"])),
     ])
 

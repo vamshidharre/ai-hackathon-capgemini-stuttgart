@@ -16,12 +16,14 @@ def dates_to_days(series):
 
 
 class PrepareFeatures(TransformerMixin, BaseEstimator):
-    def __init__(self, transforms):
+    def __init__(self, transforms, derived=None):
         self.transforms = transforms
+        self.derived = derived
 
     def fit(self, X, y=None):
+        sources = {column for item in (self.derived or {}).values() for column in item["sources"]}
         self.input_columns_ = [
-            column for column, action in self.transforms.items() if action != "drop"
+            column for column, action in self.transforms.items() if action != "drop" or column in sources
         ]
         self.categories_ = {
             column: X[column].astype("string").astype("category").cat.categories
@@ -41,4 +43,28 @@ class PrepareFeatures(TransformerMixin, BaseEstimator):
         for column in self.input_columns_:
             if self.transforms[column] == "date_to_days":
                 features[column] = dates_to_days(features[column])
-        return features
+        for name, item in (getattr(self, "derived", None) or {}).items():
+            features[name] = derived_values(X, item)
+        drops = [name for name in self.input_columns_ if self.transforms[name] == "drop"]
+        return features.drop(columns=drops) if drops else features
+
+
+def derived_values(table, item):
+    action, args = item["transform"], item["arguments"]
+    first = table[args[0]]
+    if action == "missing_indicator":
+        return first.isna().astype(float)
+    if action == "equals":
+        return first.astype("string").eq(table[args[1]].astype("string")).astype(float)
+    dates = parse_dates(first)
+    if action == "date_diff":
+        return (dates - parse_dates(table[args[1]])).dt.days
+    if action == "sentinel_flag":
+        return dates.eq(pd.Timestamp(args[1])).astype(float).where(dates.notna())
+    if len(item["sources"]) == 1:
+        lower, upper = pd.Timestamp(args[1]), pd.Timestamp(args[2])
+        present = dates.notna()
+    else:
+        lower, upper = (parse_dates(table[column]) for column in args[1:])
+        present = dates.notna() & lower.notna() & upper.notna()
+    return dates.between(lower, upper).astype(float).where(present)
