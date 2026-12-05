@@ -3,7 +3,6 @@
 import argparse
 import subprocess
 import sys
-import time
 import warnings
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -24,14 +23,14 @@ from orchestrator.agents import (
     validate_package,
 )
 from orchestrator.config import MODE_BUDGET_SECONDS
+from orchestrator.cost import CostTracker
 from orchestrator.tools.cross_validate import build_model, cross_validate
 from orchestrator.tools.profile_table import profile_table
-from orchestrator.tools.render_project import metrics_table, render_project, write_json
+from orchestrator.tools.render_project import metrics_table, render_project, write_json, write_project_report
 from orchestrator.tools.write_predictions import write_predictions
 
 
 def run(args):
-    started = time.perf_counter()
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid4().hex[:8]
     run_dir = Path("runs") / run_id
     run_dir.mkdir(parents=True)
@@ -40,14 +39,15 @@ def run(args):
         "run_id": run_id, "mode": args.mode, "budget_seconds": MODE_BUDGET_SECONDS[args.mode],
         "stage_seconds": {}, "agents": {},
     }
+    cost = CostTracker()
 
     @contextmanager
     def stage(name):
-        begin = time.perf_counter()
         try:
-            yield
+            with cost.stage(name):
+                yield
         finally:
-            log["stage_seconds"][name] = time.perf_counter() - begin
+            log["stage_seconds"][name] = cost.stages[name]["wall_seconds"]
             write_json(log_path, log)
 
     print(f"Run log: {log_path}", flush=True)
@@ -95,6 +95,7 @@ def run(args):
         if args.mode == "full":
             with stage("refit"):
                 model = build_model(plan, specification).fit(features, labels)
+        cost.cpu_cores = model.named_steps["classifier"].booster_.params["num_threads"]
         out = args.out.resolve()
         if args.test is not None:
             with stage("predictions"):
@@ -107,16 +108,23 @@ def run(args):
             package = packager_agent(request)
             validate_package(package)
             log["agents"]["packager"] = package["agent"]
-            render_project(out, model, plan, metrics, package)
-        with stage("pytest"):
-            subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=out, check=True)
+            render_project(out, model, plan)
+        try:
+            with stage("pytest"):
+                subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=out, check=True)
+        finally:
+            log["cost"] = cost.snapshot()
+            write_project_report(out, plan, metrics, package, log["cost"])
         log["status"] = "passed"
     except Exception as exc:
         log["status"] = "failed"
         log["error"] = f"{type(exc).__name__}: {exc}"
         raise
     finally:
-        log["wall_seconds"] = time.perf_counter() - started
+        if "cost" not in log:
+            log["cost"] = cost.snapshot()
+        cost.close()
+        log["wall_seconds"] = log["cost"]["wall_seconds"]
         write_json(log_path, log)
     print(f"Completed {args.mode} mode in {log['wall_seconds']:.2f} s. Output: {out}", flush=True)
 

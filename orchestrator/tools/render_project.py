@@ -32,7 +32,7 @@ def metrics_table(metrics):
     return "\n".join(lines)
 
 
-def render_project(out, model, plan, metrics, package):
+def render_project(out, model, plan):
     templates = Path(__file__).resolve().parents[1] / "templates"
     out.mkdir(parents=True, exist_ok=True)
     (out / "tests").mkdir(exist_ok=True)
@@ -42,7 +42,6 @@ def render_project(out, model, plan, metrics, package):
     shutil.copyfile(templates / "test_inference.py", out / "tests" / "test_inference.py")
     joblib.dump(model, out / "model.joblib")
     write_json(out / "feature_plan.json", plan)
-    write_json(out / "metrics.json", metrics)
     (out / "requirements.txt").write_text(
         "".join(f"{dependency}=={version(dependency)}\n" for dependency in DEPENDENCIES),
         encoding="utf-8",
@@ -61,7 +60,20 @@ def render_project(out, model, plan, metrics, package):
         else:
             sample[column] = [0.0, 1.0, 2.0]
     pd.DataFrame(sample).to_csv(out / "tests" / "sample.csv", index=False)
+    (out / "README.md").write_text(
+        "# Standalone prediction project\n\n"
+        "Run these commands from this directory. The CSV must include the retained features "
+        "listed in the feature plan and the identifier column if one was detected. "
+        "Output contains one identifier and predicted label per input row.\n\n"
+        "```sh\npython -m pip install -r requirements.txt\n"
+        "python predict.py --input input.csv --output predictions.csv\n"
+        "python -m pytest -q\n```\n",
+        encoding="utf-8",
+    )
 
+
+def write_project_report(out, plan, metrics, package, cost):
+    write_json(out / "metrics.json", {**metrics, "cost": cost})
     fit_description = (
         "The model was fitted on all retained training rows."
         if package["mode"] == "full"
@@ -98,14 +110,20 @@ def render_project(out, model, plan, metrics, package):
         "Unseen categories are treated as missing. Performance may change when new categories "
         "appear often or when the input distribution shifts.", "",
     ])
+    llm = cost["llm"]
+    lines.extend([
+        "## Cost of this run", "",
+        "| Measure | Value |", "| --- | ---: |",
+        f"| Wall time | {cost['wall_seconds']:.2f} s |",
+        f"| Compute time | {cost['cpu_seconds']:.2f} CPU s |",
+        f"| Peak memory | {cost['peak_memory_mb']:.1f} MB |",
+        f"| LightGBM worker threads | {cost['cpu_cores']} |",
+        f"| LLM calls / input tokens / output tokens | "
+        f"{llm['calls']} / {llm['tokens_in']} / {llm['tokens_out']} |",
+        f"| LLM cost | €{llm['cost_eur']:.4f} |",
+        f"| Compute cost estimate | €{cost['compute_cost_eur_estimate']:.4f} |",
+        f"| Total cost estimate | €{cost['total_cost_eur_estimate']:.4f} |",
+        "", f"Assumed cloud price of €{cost['vcpu_hour_eur']:.2f} per occupied vCPU-hour.",
+        cost["cpu_time_note"], f"Memory measurement uses {cost['memory_note']}.", "",
+    ])
     (out / "model_card.md").write_text("\n".join(lines), encoding="utf-8")
-    (out / "README.md").write_text(
-        "# Standalone prediction project\n\n"
-        "Run these commands from this directory. The CSV must include the retained features "
-        "listed in the feature plan and the identifier column if one was detected. "
-        "Output contains one identifier and predicted label per input row.\n\n"
-        "```sh\npython -m pip install -r requirements.txt\n"
-        "python predict.py --input input.csv --output predictions.csv\n"
-        "python -m pytest -q\n```\n",
-        encoding="utf-8",
-    )

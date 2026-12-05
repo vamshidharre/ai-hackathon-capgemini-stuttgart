@@ -54,3 +54,19 @@ def test_synthetic_walkthrough(tmp_path):
     assert metrics["n_splits"] == 5
     assert metrics["folds_evaluated"] == 1
     assert metrics["models"].keys() == {"lightgbm", "decision_tree", "dummy"}
+    log_line = next(line for line in result.stdout.splitlines() if line.startswith("Run log: "))
+    run_log = json.loads((ROOT / log_line.removeprefix("Run log: ")).read_text(encoding="utf-8"))
+    cost = metrics["cost"]
+    assert cost == run_log["cost"]
+    assert cost["cpu_seconds"] > 0
+    assert cost["peak_memory_mb"] > 0
+    assert cost["cpu_cores"] > 0
+    assert cost["compute_cost_eur_estimate"] > 0
+    assert cost["total_cost_eur_estimate"] == cost["compute_cost_eur_estimate"]
+    assert cost["stages"].keys() == run_log["stage_seconds"].keys()
+    assert cost["stages"]["cross_validate"]["cpu_seconds"] > 0
+    llm = cost["llm"]
+    zero_usage = {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_eur": 0.0}
+    assert {key: llm[key] for key in zero_usage} == zero_usage
+    assert llm["per_agent"] == dict.fromkeys(run_log["agents"], zero_usage)
+    assert "## Cost of this run" in (out / "model_card.md").read_text(encoding="utf-8")
