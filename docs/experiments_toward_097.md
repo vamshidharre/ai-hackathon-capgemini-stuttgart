@@ -205,3 +205,21 @@ A teammate's list of speed ideas was estimated, not measured. Measured here with
 - **Cutting the majority class does not work.** It costs 0.015 macro-F1 for CONTACT_09 alone and 0.03-0.05 when every large class is cut, and saves only 2-6 s. Balanced accuracy goes up while macro-F1 goes down: with fewer majority rows the model predicts the rare classes too often, so their precision falls. The time barely moves because 16 trees per round dominate, not the row count.
 - **Merging duplicates, `max_bin` 63, GOSS and parallel folds** each save 0-10% here and cost 0.001-0.004. Not worth it on 4 cores. Parallel folds may pay off on 16 cores; not measured.
 - Not measured: float32, dropping low-gain features, reusing fold models instead of the refit, in-process pytest, 3 folds.
+
+## LightGBM 100 + HistGB 300: folds, float32, refit, pytest (19:27-19:41, 4 cores, `--no-llm`)
+
+Real pipeline with only `LIGHTGBM_PARAMS` patched at run time to 100 rounds, lr 0.1 (config file unchanged). Runs `20261205T182729Z-3cdfd5b0` (5 folds) and `20261205T183228Z-dddf7726` (3 folds).
+
+| | 5 folds | 3 folds |
+| :--- | ---: | ---: |
+| Blend macro-F1 | 0.9673 ± 0.0129 | 0.9666 ± 0.0028 |
+| Wall time | 298 s | 239 s (−20%) |
+| Cross-validation | 239 s | 181 s |
+| Refit | 39 s | 39 s |
+| pytest (subprocess) | 4.3 s | 3.4 s |
+
+- **LightGBM 100 + HistGB 300 in the pipeline:** 0.9673 on the pipeline's folds (LightGBM 400: 0.9645 in the earlier no-LLM run).
+- **3 folds:** 20% less wall time. The score estimate rests on 3 folds and each fold model sees 67% of the rows instead of 80%. Part of the 3-fold run shared the CPU with another test, so the real saving is a little larger.
+- **float32:** no effect. Same fold scores to four decimals, same time (LightGBM 19.1 s vs 18.8 s, HistGB 83.0 s vs 83.9 s). Both libraries bin the values first.
+- **No refit (average the 5 fold models):** saves the 39 s refit (13% of the run). Its test predictions differ from the refit model on 12 of 15,944 rows (0.08%). Cost: the packaged model holds 10 boosters instead of 2, so inference is about 5× slower and the file about 5× larger.
+- **pytest in the same process:** 3.0 s → 2.0 s for the packaged project's 3 tests. Saves about 1 s.
