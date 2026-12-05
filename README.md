@@ -1,7 +1,7 @@
 # Local AutoML for tabular classification
 
-> ## ▶ [Open the pitch deck (German, 10 slides)](https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/)
-> Use → / Space to move, **F** for fullscreen, **S** for speaker notes. Files: [`presentation/pitch-site/`](presentation/pitch-site/). Offline: [how](#pitch-deck).
+> ## ▶ [Open the pitch deck](https://htmlpreview.github.io/?https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/main/presentation/deck.html)
+> Use → / Space to move, **N** for speaker notes. File: [`presentation/deck.html`](presentation/deck.html). Offline: [how](#pitch-deck).
 
 Train a binary or multiclass classifier from a CSV.
 The Profiler, Modeler, Evaluator, and Packager work from summaries and an optional data dictionary.
@@ -49,14 +49,12 @@ The command runs the same CLI and summarizes the run log and metrics. It accepts
 
 ## Pitch deck
 
-**[Open the pitch deck → `presentation/pitch-site/`](presentation/pitch-site/)** (in German, 10 slides, 6 minutes)
+**[Open the pitch deck](https://htmlpreview.github.io/?https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/main/presentation/deck.html)** (`presentation/deck.html`, 6 minutes)
 
-Online: https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/
-
-GitHub shows `index.html` as code, not as slides. To present offline:
+GitHub shows `deck.html` as code, not as slides. To present offline:
 
 1. Click **Code → Download ZIP** on the repo page (or `git pull`), then unzip.
-2. Open `presentation/pitch-site/index.html` in Chrome or Edge. It needs no internet.
-3. Use → / Space to move, **F** for fullscreen, **S** for speaker notes with time budgets.
+2. Open `presentation/deck.html` in Chrome or Edge. It needs no internet.
+3. Use → / Space to move, **F11** for fullscreen, **N** for speaker notes.
 
-[Pitch deck](presentation/pitch-site/) · [Pitch results](docs/results_for_pitch.md) · [Solo timing runs](docs/solo_timings.md) · [Organizer README](docs/organizer_README.md)
+[Pitch deck](https://htmlpreview.github.io/?https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/main/presentation/deck.html) · [Pitch results](docs/results_for_pitch.md) · [Solo timing runs](docs/solo_timings.md) · [Organizer README](docs/organizer_README.md)
