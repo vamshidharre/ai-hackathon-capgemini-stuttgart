@@ -1,7 +1,7 @@
 # Local AutoML for tabular classification
 
-> **Pitch deck (German, 9 slides):** https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/tree/main/presentation/pitch-site
-> To present it, download the repo and open `presentation/pitch-site/index.html` in Chrome or Edge ([how](#pitch-deck)).
+> **Pitch deck (German, 9 slides), open in the browser:** https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/
+> Use → / Space to move, **F** for fullscreen, **S** for speaker notes. Files: [`presentation/pitch-site/`](presentation/pitch-site/). Offline: [how](#pitch-deck).
 
 Train a binary or multiclass classifier from a CSV.
 The Profiler, Modeler, Evaluator, and Packager work from summaries and an optional data dictionary.
@@ -51,7 +51,9 @@ The command runs the same CLI and summarizes the run log and metrics. It accepts
 
 **[Open the pitch deck → `presentation/pitch-site/`](presentation/pitch-site/)** (in German, 9 slides, 6 minutes)
 
-GitHub shows `index.html` as code, not as slides. To see the slides:
+Online: https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/
+
+GitHub shows `index.html` as code, not as slides. To present offline:
 
 1. Click **Code → Download ZIP** on the repo page (or `git pull`), then unzip.
 2. Open `presentation/pitch-site/index.html` in Chrome or Edge. It needs no internet.
