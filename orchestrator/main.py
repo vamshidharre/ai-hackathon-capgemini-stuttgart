@@ -15,6 +15,7 @@ import pandas as pd
 from automl_runtime.prediction import read_features_csv
 from orchestrator.agents import (
     evaluator_agent,
+    exclude_leakage,
     fallback_profile,
     model_spec,
     modeler_agent,
@@ -79,22 +80,28 @@ def run(args):
             if args.target is None:
                 profile = profile_table(table, target)
             labels = table[target].astype("string")
-            if labels.isna().any() or labels.str.strip().eq("").any():
-                raise ValueError("Training labels must be nonempty")
+            labeled = labels.notna() & labels.str.strip().ne("").fillna(False)
+            unlabeled_count = int((~labeled).sum())
+            if unlabeled_count:
+                warnings.warn(f"Excluded {unlabeled_count} rows with missing training labels.", stacklevel=2)
             write_json(run_dir / "profile.json", profile)
             validate_feature_plan(plan, profile)
             write_json(run_dir / "proposed_feature_plan.json", plan)
             log["agents"]["profiler"] = plan["agent"]
 
-            support = labels.value_counts()
+            support = labels.loc[labeled].value_counts()
             too_rare = support[support < 2].index
             if len(too_rare):
                 warnings.warn(f"Excluded {len(too_rare)} class(es) with fewer than two rows.", stacklevel=2)
-            retained = ~labels.isin(too_rare)
+            retained = labeled & ~labels.isin(too_rare)
             labels = labels.loc[retained].astype(str)
             if labels.nunique() < 2:
                 raise ValueError("Training requires at least two classes with two or more rows each")
             features = table.loc[retained].drop(columns=target)
+            log["training_data"] = {
+                "rows": len(table), "classes": int(support.size), "retained_rows": len(labels),
+                "retained_classes": int(labels.nunique()), "missing_labels": unlabeled_count,
+            }
 
         with stage("model_selection"):
             class_sizes = labels.value_counts()
@@ -140,7 +147,7 @@ def run(args):
         if decision["action"] != "accept":
             changed_plan, changed_spec = refine_candidate(plan, specification, decision, args.mode)
             if decision["action"] == "fall_back_to" and decision["family"] == "lgbm":
-                changed_plan = fallback_profile(profile)
+                changed_plan = exclude_leakage(fallback_profile(profile), plan.get("excluded_leakage", {}))
             changes_model = any(changed_spec[key] != specification[key] for key in ("family", "params"))
             changes_features = any(changed_plan.get(key, {}) != plan.get(key, {}) for key in ("columns", "derived"))
             family_codes = {"lightgbm": "lgbm", "candidate_tree": "dt", "hist_gradient_boosting": "hgb"}
@@ -168,7 +175,7 @@ def run(args):
             winner = max(eligible, key=lambda name: results[name]["macro_f1"]["mean"])
             metrics["rejected_candidate"] = metrics["candidate"]
             metrics["candidate"], metrics["candidate_imbalance"] = winner, "none"
-            plan = reference_plan(profile, plan["id_column"])
+            plan = reference_plan(profile, plan["id_column"], plan.get("excluded_leakage"))
             specification = {"family": winner}
             model, oof = reference_models, reference_oof
             decision = {**decision, "action": "fall_back_to", "family": winner,

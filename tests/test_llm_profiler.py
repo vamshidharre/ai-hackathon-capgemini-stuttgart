@@ -2,6 +2,7 @@ import pandas as pd
 
 from automl_runtime.preprocessing import PrepareFeatures
 from orchestrator.agents import profiler_agent, validate_feature_plan
+from orchestrator.tools.evaluate import reference_plan
 from orchestrator.tools.profile_table import profile_table
 
 
@@ -32,3 +33,25 @@ def test_profiler_keeps_valid_derived_items_and_rejects_bad_columns():
     features = PrepareFeatures(transforms, plan["derived"]).fit_transform(table)
     assert features["derived_1_date_diff"].iloc[:2].tolist() == [1, 1]
     assert features["derived_2_equals"].isna().sum() == 2
+
+
+def test_confirmed_leak_is_excluded_from_derived_features_and_reference_model():
+    table = pd.DataFrame({
+        "label": ["a", "a", "b", "b"],
+        "inspection": ["early", "late", "early", "late"],
+        "followup": ["known", None, "known", None],
+    })
+    profile = profile_table(table, "label")
+
+    def ask(name, payload, schema):
+        return {
+            "target": "label",
+            "suspected_leakage": [{"column": "followup", "exclude": True, "reason": "Recorded after the outcome"}],
+            "transforms": [{"transform": "missing_indicator", "arguments": ["followup"], "reason": "Informative missingness"}],
+        }
+
+    plan = profiler_agent(profile, ask)
+    assert plan["columns"]["followup"]["transform"] == "drop"
+    assert plan["derived"] == {}
+    baseline = reference_plan(profile, plan["id_column"], plan["excluded_leakage"])
+    assert baseline["columns"]["followup"]["transform"] == "drop"

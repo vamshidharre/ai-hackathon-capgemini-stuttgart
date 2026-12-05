@@ -10,12 +10,14 @@ from baseline.baseline_model import build_pipeline as build_official_tree
 METRIC_KEYS = ("macro_f1", "balanced_accuracy", "weighted_f1", "accuracy", "macro_fpr")
 
 
-def reference_plan(profile, identifier):
+def reference_plan(profile, identifier, excluded=None):
+    excluded = excluded or {}
     return {
         "agent": "fallback", "target": profile["target"], "id_column": identifier,
+        "excluded_leakage": excluded,
         "columns": {
-            column: ({"transform": "drop", "reason": "Exclude the record identifier"}
-                     if column == identifier else
+            column: ({"transform": "drop", "reason": excluded.get(column, "Exclude the record identifier")}
+                     if column == identifier or column in excluded else
                      {"transform": "date_to_days" if info["is_date"] else "keep", "textual": info["textual"],
                       "reason": "Official baseline preprocessing"})
             for column, info in profile["columns"].items()

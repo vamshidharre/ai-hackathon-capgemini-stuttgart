@@ -57,7 +57,7 @@ def cross_validate(features, labels, profile, plan, model_spec, mode, baseline_s
     candidate = model_spec["family"]
     models = {candidate: build_model(plan, model_spec, features)}
     if baseline_scores is None:
-        baseline_plan = reference_plan(profile, identifier)
+        baseline_plan = reference_plan(profile, identifier, plan.get("excluded_leakage"))
         for name in ("dummy", "decision_tree"):
             models[name] = build_model(baseline_plan, {"family": name}, features)
     metrics = {

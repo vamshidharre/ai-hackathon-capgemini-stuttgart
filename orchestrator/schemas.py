@@ -16,7 +16,9 @@ PROFILER = object_schema(
     transforms={"type": "array", "items": object_schema(
         transform=TEXT, arguments=TEXT_LIST, reason=TEXT,
     )},
-    suspected_leakage={"type": "array", "items": object_schema(column=TEXT, reason=TEXT)},
+    suspected_leakage={"type": "array", "items": object_schema(
+        column=TEXT, reason=TEXT, exclude={"type": "boolean"},
+    )},
 )
 
 FAMILY = {"type": "string", "enum": ["lgbm", "hgb", "dt"]}

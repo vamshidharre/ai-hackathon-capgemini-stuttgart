@@ -118,9 +118,28 @@ def profiler_agent(profile, ask=None, dictionary=""):
             plan["suspected_leakage"].append(item)
         else:
             plan["rejected"].append("Skipped leakage suggestion with unknown column or blank reason")
+    excluded = {
+        item["column"]: item["reason"] for item in plan["suspected_leakage"]
+        if item.get("exclude") or plan["columns"][item["column"]]["transform"] == "drop"
+    }
+    if excluded:
+        exclude_leakage(plan, excluded)
     if all(spec["transform"] == "drop" for spec in plan["columns"].values()) and not plan["derived"]:
-        return {**fallback_profile({**profile, "target": target, "columns": columns}),
+        fallback = fallback_profile({**profile, "target": target, "columns": columns})
+        return {**exclude_leakage(fallback, excluded),
                 "rejected": [*plan["rejected"], "Plan removed every usable feature"]}
+    return plan
+
+
+def exclude_leakage(plan, excluded):
+    plan["excluded_leakage"] = excluded
+    for column, reason in excluded.items():
+        plan["columns"][column] = {"transform": "drop", "reason": reason}
+    if "derived" in plan:
+        plan["derived"] = {
+            name: item for name, item in plan["derived"].items()
+            if not set(excluded).intersection(item["sources"])
+        }
     return plan
 
 
