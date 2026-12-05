@@ -178,3 +178,30 @@ python experiments/final_push/ensemble3.py cv 0
 python experiments/final_push/ensemble3.py cv 1
 python experiments/final_push/ensemble3.py predict submissions/predictions_ensemble3.csv
 ```
+
+## Speed variants (19:05-19:15, measured on 4 cores, nothing changed in the pipeline)
+
+A teammate's list of speed ideas was estimated, not measured. Measured here with `experiments/final_push/speed_variants.py`: same grouped folds, fast prep, time = fit + predict for all 5 folds. "Rows" = training rows per fold.
+
+| Variant | Macro-F1 | Balanced acc. | 5-fold time | Rows |
+| :--- | ---: | ---: | ---: | ---: |
+| LightGBM 400, lr 0.05 (pipeline) | 0.9610 | 0.9565 | 62 s | 51,242 |
+| LightGBM 100, lr 0.1 | 0.9599 | 0.9568 | 18 s | 51,242 |
+| + duplicates merged into weights | 0.9586 | 0.9558 | 16 s | 44,960 |
+| + CONTACT_09 cut to 8,000 rows, reweighted | 0.9453 | 0.9606 | 14 s | 23,108 |
+| + every class cut to 3,000 rows, reweighted | 0.9276 | 0.9684 | 12 s | 13,446 |
+| + every class cut to 1,500 rows, reweighted | 0.9044 | 0.9644 | 11 s | 8,672 |
+| LightGBM 100, `max_bin` 63 (all rows) | 0.9560 | 0.9504 | 18 s | 51,242 |
+| LightGBM 100, GOSS sampling (all rows) | 0.9571 | 0.9544 | 18 s | 51,242 |
+| LightGBM 100, folds in parallel, 1 thread each | 0.9599 | 0.9568 | 17 s | 51,242 |
+| HistGB 300 (pipeline) | 0.9646 | 0.9649 | 82 s | 51,242 |
+| HistGB 100 | 0.9616 | 0.9607 | 37 s | 51,242 |
+| HistGB 100, every class cut to 3,000 rows | 0.9166 | 0.9680 | 22 s | 13,446 |
+| **Blend today: LightGBM 400 + HistGB 300** | **0.9647** | | 145 s | |
+| Blend LightGBM 100 + HistGB 300 | 0.9664 (2/5 folds) | | 100 s | |
+| Blend LightGBM 100 + HistGB 100 | 0.9635 (1/5 folds) | | 55 s | |
+
+- **Fewer boosting rounds is the lever that works.** LightGBM 100 rounds at lr 0.1 is 3.5× faster for −0.001. In the blend, LightGBM 100 + HistGB 300 scores the same as today (0.9664 vs 0.9647, inside the noise) in 31% less time; LightGBM 100 + HistGB 100 costs −0.001 for 62% less time.
+- **Cutting the majority class does not work.** It costs 0.015 macro-F1 for CONTACT_09 alone and 0.03-0.05 when every large class is cut, and saves only 2-6 s. Balanced accuracy goes up while macro-F1 goes down: with fewer majority rows the model predicts the rare classes too often, so their precision falls. The time barely moves because 16 trees per round dominate, not the row count.
+- **Merging duplicates, `max_bin` 63, GOSS and parallel folds** each save 0-10% here and cost 0.001-0.004. Not worth it on 4 cores. Parallel folds may pay off on 16 cores; not measured.
+- Not measured: float32, dropping low-gain features, reusing fold models instead of the refit, in-process pytest, 3 folds.
