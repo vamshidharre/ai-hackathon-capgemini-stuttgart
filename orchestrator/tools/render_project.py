@@ -1,6 +1,7 @@
 """Render a self-contained inference project using local templates."""
 
 import json
+import re
 import shutil
 from importlib.metadata import version
 from pathlib import Path
@@ -16,6 +17,8 @@ MODEL_TITLES = {
     "lightgbm": "LightGBM (balanced)",
     "decision_tree": "Decision tree (depth 20)",
     "dummy": "Dummy (most frequent)",
+    "hist_gradient_boosting": "Histogram gradient boosting",
+    "candidate_tree": "Decision tree candidate",
 }
 
 
@@ -28,7 +31,10 @@ def metrics_table(metrics):
     lines = [f"| Model | {titles} |", "| --- |" + " ---: |" * len(METRIC_KEYS)]
     for model_key, stats in metrics["models"].items():
         scores = " | ".join(f"{stats[key]['mean']:.4f} ± {stats[key]['std']:.4f}" for key in METRIC_KEYS)
-        lines.append(f"| {MODEL_TITLES[model_key]} | {scores} |")
+        title = MODEL_TITLES[model_key]
+        if model_key == "lightgbm" and metrics.get("candidate_imbalance") == "none":
+            title = "LightGBM (unweighted)"
+        lines.append(f"| {title} | {scores} |")
     return "\n".join(lines)
 
 
@@ -79,9 +85,12 @@ def write_project_report(out, plan, metrics, package, cost):
         if package["mode"] == "full"
         else "The demo model was fitted on the training partition of its single validation fold."
     )
+    candidate = metrics.get("candidate", "lightgbm")
+    title = MODEL_TITLES[candidate].removesuffix(" (balanced)")
+    weighting = "balanced class weights" if metrics.get("candidate_imbalance") == "balanced" else "uniform class weights"
     lines = [
         "# Model card", "",
-        f"This LightGBM classifier predicts `{plan['target']}` with balanced class weights.",
+        f"This {title} classifier predicts `{plan['target']}` with {weighting}.",
         fit_description, "",
         "## Dropped columns", "",
     ]
@@ -100,7 +109,7 @@ def write_project_report(out, plan, metrics, package, cost):
         "", "## Per-class out-of-fold F1", "",
         "| Class | F1 | Validation rows |", "| --- | ---: | ---: |",
     ])
-    per_class = metrics["models"]["lightgbm"]["per_class"]
+    per_class = metrics["models"][candidate]["per_class"]
     for label, stats in sorted(per_class.items(), key=lambda item: item[1]["f1"]):
         escaped_label = label.replace("|", r"\|")
         lines.append(f"| {escaped_label} | {stats['f1']:.4f} | {stats['support']} |")
@@ -110,6 +119,25 @@ def write_project_report(out, plan, metrics, package, cost):
         "Unseen categories are treated as missing. Performance may change when new categories "
         "appear often or when the input distribution shifts.", "",
     ])
+    rounds = metrics.get("refinement", [])
+    if len(rounds) > 1:
+        lines.extend(["## Refinement history", ""])
+        for entry in rounds:
+            lines.extend([
+                f"### Round {entry['round'] + 1}", "",
+                f"{entry['model']} ({entry['imbalance']}), macro-F1 {entry['macro_f1']:.4f}, "
+                f"gate {'passed' if entry['gate_passed'] else 'failed'}, action `{entry['action']}`.",
+                *[f"- {reason}" for reason in entry["reasons"]], "",
+            ])
+    if package.get("prose"):
+        lines.extend(["## Agent commentary", ""])
+        for key, heading in (
+            ("summary", "Summary"), ("dropped", "Feature decisions"), ("validation", "Validation"),
+            ("weak_classes", "Weak classes"), ("limitations", "Limitations"),
+        ):
+            text = " ".join(package["prose"][key].split())
+            text = re.sub(r"([<>&`*_|\[\]\\])", r"\\\1", text)
+            lines.extend([f"### {heading}", "", text, ""])
     llm = cost["llm"]
     lines.extend([
         "## Cost of this run", "",
@@ -117,7 +145,7 @@ def write_project_report(out, plan, metrics, package, cost):
         f"| Wall time | {cost['wall_seconds']:.2f} s |",
         f"| Compute time | {cost['cpu_seconds']:.2f} CPU s |",
         f"| Peak memory | {cost['peak_memory_mb']:.1f} MB |",
-        f"| LightGBM worker threads | {cost['cpu_cores']} |",
+        f"| Model worker threads | {cost['cpu_cores']} |",
         f"| LLM calls / input tokens / output tokens | "
         f"{llm['calls']} / {llm['tokens_in']} / {llm['tokens_out']} |",
         f"| LLM cost | €{llm['cost_eur']:.4f} |",

@@ -32,3 +32,7 @@ EVALUATOR = object_schema(
     columns=TEXT_LIST, family={"type": ["string", "null"], "enum": ["lgbm", "hgb", "dt", None]},
     reasons=TEXT_LIST,
 )
+
+PACKAGER = object_schema(
+    summary=TEXT, dropped=TEXT, validation=TEXT, weak_classes=TEXT, limitations=TEXT,
+)

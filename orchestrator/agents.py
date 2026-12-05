@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import date
 
 from orchestrator.config import DEMO_PARAMS, LIGHTGBM_PARAMS, MIN_GATE_SUPPORT
-from orchestrator.schemas import ACTIONS, EVALUATOR, MODELER, PROFILER
+from orchestrator.schemas import ACTIONS, EVALUATOR, MODELER, PACKAGER, PROFILER
 
 PRIMARY_TRANSFORMS = {"drop", "categorical", "date_to_days"}
 DERIVED_ARITY = {"missing_indicator": 1, "date_diff": 2, "date_in_window": 3,
@@ -260,8 +260,25 @@ def refine_candidate(plan, spec, decision, mode):
     return new_plan, new_spec
 
 
-def packager_agent(request):
-    return {"agent": "fallback", "model_card": "template", "mode": request["mode"]}
+def packager_agent(request, ask=None):
+    package = {"agent": "fallback", "model_card": "template", "mode": request["mode"]}
+    if not ask:
+        return package
+    plan = request["plan"]
+    snapshot = request["cost"]
+    draft = ask("packager", {
+        "target": plan["target"], "mode": request["mode"],
+        "feature_plan": [
+            {"column": name, **spec} for name, spec in plan["columns"].items()
+            if spec["transform"] != "keep"
+        ],
+        "derived_features": list(plan.get("derived", {}).values()),
+        "metrics": metrics_summary(request["metrics"]),
+        "cost_snapshot": {key: snapshot[key] for key in ("cpu_seconds", "compute_cost_eur_estimate", "llm")},
+    }, PACKAGER)
+    if draft and all(text.strip() for text in draft.values()):
+        package.update(agent="llm", prose=draft)
+    return package
 
 
 def validate_feature_plan(plan, profile):
