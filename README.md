@@ -1,5 +1,8 @@
 # Local AutoML for tabular classification
 
+> **Pitch deck (German, 9 slides):** https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/tree/main/presentation/pitch-site
+> To present it, download the repo and open `presentation/pitch-site/index.html` in Chrome or Edge ([how](#pitch-deck)).
+
 Train a binary or multiclass classifier from a CSV.
 The Profiler, Modeler, Evaluator, and Packager work from summaries and an optional data dictionary.
 Python keeps the training rows local and groups duplicates together during validation.
