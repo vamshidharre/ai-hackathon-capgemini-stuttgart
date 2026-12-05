@@ -1,0 +1,431 @@
+"""Live demo UI for the Agentic AutoML pipeline.
+
+    streamlit run ui/app.py
+
+Starts the same CLI the jury can run (`python -m automl run ...`) as a subprocess and renders its run log live:
+stages, model scores as they arrive, every agent decision with its source (rule / LLM / fallback) and rationale,
+cost, the data profile and the generated project. Finished runs can be re-opened any time (backup for live demos).
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+REPO = Path(__file__).resolve().parents[1]
+RUNS = REPO / "runs"
+UPLOADS = REPO / "ui_uploads"
+sys.path.insert(0, str(REPO))
+
+STAGES = [("load", "Load"), ("profile", "Profile"), ("strategize", "Strategist agent"), ("train", "Train & CV"),
+          ("evaluate", "Evaluate"), ("review", "Reviewer agent"), ("package", "Package & test")]
+LLM_MODES = {"Rules only (no LLM)": ["--no-llm"], "Claude (Anthropic API)": ["--llm", "anthropic"],
+             "OpenRouter": ["--llm", "openrouter"], "Offline mock LLM": ["--llm", "mock"]}
+BLUE, GREY, INK, MUTED = "#257de0", "#b4b4b4", "#191919", "#666666"
+
+st.set_page_config(page_title="Agentic AutoML", page_icon="⚙️", layout="wide")
+st.markdown("""
+<style>
+#MainMenu, footer, [data-testid="stToolbar"] {visibility: hidden;}
+.block-container {padding-top: 1.6rem; max-width: 1400px;}
+.stage {border-radius: 10px; padding: 10px 12px; border: 1px solid #e6e6e6; background: #fafafa; min-height: 74px;}
+.stage .name {font-size: 0.82rem; color: #666; text-transform: uppercase; letter-spacing: .04em;}
+.stage .state {font-size: 1.05rem; font-weight: 600; margin-top: 4px;}
+.stage.done {border-color: #b9dcc0; background: #f1faf3;}
+.stage.run {border-color: #9cc3f0; background: #eef5fd; box-shadow: 0 0 0 2px #d6e7fb;}
+.stage.err {border-color: #f0b4b4; background: #fdf0f0;}
+.feed {font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86rem; line-height: 1.55;}
+.badge {display:inline-block; padding:2px 10px; border-radius:999px; font-size:.8rem; font-weight:600;}
+.b-llm {background:#eef5fd; color:#1b5fae;} .b-rule {background:#f2f2f2; color:#444;} .b-fb {background:#fff4e0; color:#8a5a00;}
+.quote {border-left: 3px solid #257de0; padding: 6px 12px; color: #333; background: #f7f9fc; border-radius: 0 6px 6px 0;}
+</style>""", unsafe_allow_html=True)
+
+
+# --------------------------------------------------------------------------- helpers
+def read_json(p: Path):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+
+def read_jsonl(p: Path) -> list[dict]:
+    if not p.is_file():
+        return []
+    out = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+    return out
+
+
+def key_present(provider: str) -> bool:
+    names = {"anthropic": ["ANTHROPIC_API_KEY", "LLM_API_KEY"], "openrouter": ["OPENROUTER_API_KEY", "LLM_API_KEY"]}
+    env = {}
+    if (REPO / ".env").is_file():
+        for line in (REPO / ".env").read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.split("#")[0].strip().strip('"').strip("'")
+    return any(os.environ.get(n) or env.get(n) for n in names.get(provider, []))
+
+
+def datasets() -> dict[str, dict]:
+    out = {}
+    case = REPO / "data" / "data"
+    if (case / "train.csv").is_file():
+        out["Retail case — 64k rows, 16 contacts"] = {"train": case / "train.csv", "test": case / "test_features.csv",
+                                                      "target": "contact"}
+    for name, label in [("messy_post", "Demo: messy data with a post-outcome trap"),
+                        ("messy", "Messy synthetic (dates, codes, missing)"), ("breast_cancer", "Breast cancer (binary)"),
+                        ("wine", "Wine (3 classes)"), ("digits", "Handwritten digits (10 classes)")]:
+        out[label] = {"testbed": name}
+    return out
+
+
+def resolve(ds: dict) -> dict:
+    if "testbed" in ds:
+        from benchmarks.testbed import load
+        d = load(ds["testbed"])
+        return {"train": d.train_csv, "test": d.test_csv, "target": d.target, "labels": d.labels_csv}
+    return ds
+
+
+def stage_cards(state: dict[str, tuple[str, str]]) -> str:
+    html = []
+    for key, label in STAGES:
+        s, txt = state.get(key, ("todo", "waiting"))
+        cls = {"done": "done", "run": "run", "err": "err"}.get(s, "")
+        html.append(f'<div class="stage {cls}"><div class="name">{label}</div><div class="state">{txt}</div></div>')
+    return ('<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;">' + "".join(html) + "</div>")
+
+
+def stage_state(events: list[dict], finished: bool) -> dict:
+    state: dict[str, tuple[str, str]] = {}
+    for e in events:
+        st_ = e.get("stage")
+        if e["event"] == "stage_start" and st_:
+            state[st_] = ("run", "running …")
+        elif e["event"] == "stage_end" and st_:
+            ok = e.get("status") == "ok"
+            state[st_] = ("done" if ok else "err", f"{'✓' if ok else '✗'} {e.get('duration_s', 0):.1f} s")
+    if "refine" in state:
+        state["review"] = state["refine"]
+    return state
+
+
+def pretty(e: dict) -> str | None:
+    d, ev = e.get("data", {}), e["event"]
+    t = f"[{e['t_rel_s']:6.1f}s]"
+    if ev == "metric":
+        n = d.get("name")
+        if n == "features":
+            return f"{t} features: {d['n_inputs']} model inputs engineered, {d['dropped']} columns dropped, {d['threads']} threads"
+        if n == "baselines":
+            return f"{t} baselines on identical folds: Dummy {d['dummy']:.3f} · DecisionTree {d['dtree']:.3f}"
+        if n and n.startswith("cv_"):
+            kind = {"cv_lgbm_p1": "LightGBM P1 (balanced)", "cv_lgbm_p2": "LightGBM P2 (sqrt-balanced)"}.get(n, n)
+            g = "" if d.get("guard") == "ok" else f" — rejected: {d.get('guard')}"
+            return f"{t} {kind}: macro-F1 {d['macro_f1']:.3f}, bal.acc {d['bal_acc']:.3f} ({d['seconds']:.0f} s){g}"
+        if n == "ensemble":
+            return f"{t} final model = mean({', '.join(d['members'])}): macro-F1 {d['macro_f1']:.3f}, bal.acc {d['bal_acc']:.3f}"
+        if n == "refit":
+            return f"{t} refit on all rows: {d['seconds']:.0f} s"
+        if n == "dup_aware_pass":
+            return f"{t} duplicate-aware CV: macro-F1 {d['macro_f1']:.3f}" if "macro_f1" in d else None
+        if n == "submission_check":
+            return f"{t} submission check: {'valid ✓' if d.get('valid') else 'INVALID ✗'}"
+    if ev == "budget" and d.get("decision") == "skip":
+        return f"{t} budget: skipped {d.get('name')} (needs ~{d.get('est_s')} s, {d.get('left_s')} s left)"
+    if ev == "decision" and d.get("what") in ("strategist", "reviewer"):
+        src = d.get("source")
+        if src == "llm":
+            return f"{t} {d['what']} (LLM): {json.dumps(d.get('value'))[:160]}"
+    if ev == "fallback":
+        return f"{t} {d.get('where')}: deterministic rules ({d.get('reason')})"
+    if ev == "error":
+        return f"{t} ERROR — see raw log"
+    return None
+
+
+def holdout_score(run_dir: Path) -> dict | None:
+    """If the test file has a sibling test_labels.csv (benchmarks), score the submission against the true labels."""
+    cfg, pkg = read_json(run_dir / "config.json"), read_json(run_dir / "package.json")
+    if not cfg or not pkg or not cfg.get("test") or not pkg.get("submission_path"):
+        return None
+    lab = Path(cfg["test"]).parent / "test_labels.csv"
+    lab = lab if lab.is_absolute() else REPO / lab
+    sub = Path(pkg["submission_path"])
+    sub = sub if sub.is_absolute() else REPO / sub
+    if not lab.is_file() or not sub.is_file():
+        return None
+    from sklearn.metrics import balanced_accuracy_score, f1_score
+    t, p_ = pd.read_csv(lab, dtype=str), pd.read_csv(sub, dtype=str)
+    j = t.merge(p_, left_on=t.columns[0], right_on=p_.columns[0], suffixes=("_true", "_pred"))
+    yt, yp = j[t.columns[1] + "_true"], j[p_.columns[1] + "_pred"]
+    return {"macro_f1": float(f1_score(yt, yp, average="macro")), "balanced_accuracy": float(balanced_accuracy_score(yt, yp)),
+            "n": len(j)}
+
+
+def badge(source: str) -> str:
+    cls, txt = {"llm": ("b-llm", "LLM"), "fallback": ("b-fb", "fallback → rules")}.get(source, ("b-rule", "rule"))
+    return f'<span class="badge {cls}">{txt}</span>'
+
+
+# --------------------------------------------------------------------------- result view
+def render_results(run_dir: Path) -> None:
+    m, cost = read_json(run_dir / "metrics.json"), read_json(run_dir / "cost.json")
+    summ, prof = read_json(run_dir / "run_summary.json"), read_json(run_dir / "profile.json")
+    strat, pkg = read_json(run_dir / "strategy.json"), read_json(run_dir / "package.json")
+    if not summ:
+        st.warning("This run has no summary yet.")
+        return
+    if summ["status"] != "success" or not m:
+        st.error(f"Run finished with status **{summ['status']}** (exit {summ['exit_code']}). See the raw log tab.")
+    if not m:
+        return
+    cv, base = m["cv"], {b["name"]: b for b in m["baselines"]}
+    dt = base["decision_tree_d20"]["macro_f1"]
+
+    c = st.columns(6)
+    c[0].metric("Strict CV macro-F1", f"{cv['macro_f1']:.3f}", f"{cv['macro_f1'] - dt:+.3f} vs DecisionTree")
+    c[1].metric("DecisionTree, same folds", f"{dt:.3f}")
+    c[2].metric("Duplicate-aware CV", f"{cv['dup_aware_macro_f1']:.3f}" if cv.get("dup_aware_macro_f1") else "–")
+    tm = cv.get("test_mix_estimate")
+    ho = holdout_score(run_dir)
+    if ho:
+        c[3].metric("Hold-out, true labels", f"{ho['macro_f1']:.3f}")
+        c[3].caption(f"{ho['n']:,} unseen rows scored against their real labels")
+    else:
+        c[3].metric("Estimate for test data", f"{tm['macro_f1']:.3f}" if tm else "–")
+    c[4].metric("Runtime", f"{summ['wall_seconds']:.0f} s")
+    llm = cost["llm"] if cost else {"calls": 0, "total_tokens": 0, "usd": 0}
+    c[5].metric(f"LLM cost · {llm['calls']} calls", f"${llm['usd']:.4f}")
+    c[5].caption(f"{llm['total_tokens']:,} tokens")
+    st.caption(f"CV: `{cv['scheme']}` · model: {m['model_summary']} · {m['n_model_inputs']} engineered inputs · "
+               f"{m['data']['n_rows']:,} rows · {len(m['classes'])} classes")
+
+    t1, t2, t3, t4, t5 = st.tabs(["Quality", "Agents & decisions", "Data profile", "Generated project", "Raw log"])
+    with t1:
+        left, right = st.columns([5, 6])
+        rows = [("Dummy (majority)", base["dummy_prior"]["macro_f1"], "baseline"),
+                ("DecisionTree (same folds)", dt, "baseline"), ("Ours — strict CV", cv["macro_f1"], "ours")]
+        if cv.get("dup_aware_macro_f1"):
+            rows.append(("Ours — duplicate-aware CV", cv["dup_aware_macro_f1"], "ours"))
+        if tm:
+            rows.append(("Ours — estimate for test data", tm["macro_f1"], "ours"))
+        if ho:
+            rows.append(("Ours — hold-out (true labels)", ho["macro_f1"], "ours"))
+        q = pd.DataFrame(rows, columns=["model", "macro_f1", "group"])
+        bars = alt.Chart(q).mark_bar(cornerRadiusEnd=4, height=22).encode(
+            y=alt.Y("model:N", sort=None, title=None, axis=alt.Axis(labelLimit=260)), x=alt.X("macro_f1:Q", scale=alt.Scale(domain=[0, 1.05]), title="macro-F1"),
+            color=alt.Color("group:N", scale=alt.Scale(domain=["baseline", "ours"], range=[GREY, BLUE]), legend=None),
+            tooltip=[alt.Tooltip("model:N"), alt.Tooltip("macro_f1:Q", format=".4f")])
+        labels = bars.mark_text(align="left", dx=6).encode(text=alt.Text("macro_f1:Q", format=".3f"), color=alt.value(INK))
+        left.markdown("**Macro-F1: every class counts equally**")
+        left.altair_chart((bars + labels).properties(height=230), use_container_width=True)
+        pc = pd.DataFrame([{"class": k, "f1": v["f1"], "support": v["support"], "fpr": v.get("fpr", 0)}
+                           for k, v in m["per_class"].items()]).sort_values("support")
+        right.markdown("**Per-class F1** (sorted by training rows — rare classes on the left)")
+        pcc = alt.Chart(pc).mark_bar(cornerRadiusEnd=4, color=BLUE).encode(
+            x=alt.X("class:N", sort=list(pc["class"]), title=None), y=alt.Y("f1:Q", scale=alt.Scale(domain=[0, 1]), title="F1"),
+            tooltip=["class", alt.Tooltip("f1:Q", format=".3f"), "support", alt.Tooltip("fpr:Q", format=".5f", title="false-positive rate")])
+        right.altair_chart(pcc.properties(height=230), use_container_width=True)
+        td = m.get("test_pred_distribution")
+        if td:
+            st.caption(f"Diagnostic: predicted test class mix vs. training prior, max |log ratio| = {td['max_abs_log_ratio']} "
+                       f"· macro false-positive rate {m['macro_fpr']:.5f}")
+    with t2:
+        decisions = read_jsonl(run_dir / "decisions.jsonl")
+        for d in decisions:
+            if d["what"] in ("strategist", "reviewer"):
+                st.markdown(f"#### {d['what'].capitalize()} {badge(d['source'])}", unsafe_allow_html=True)
+                if d["source"] == "llm":
+                    st.markdown(f'<div class="quote">{d.get("reason", "")}</div>', unsafe_allow_html=True)
+                    st.json(d.get("value"), expanded=True)
+                else:
+                    st.write(f"Deterministic rules used ({d.get('reason')}).")
+        if strat:
+            st.markdown("#### Columns removed before training")
+            dr = strat.get("drop_reasons", {})
+            st.dataframe(pd.DataFrame([{"column": c_, "reason": dr.get(c_, "?"),
+                                        "decided by": "LLM" if str(dr.get(c_, "")).startswith("llm:") else "rule"}
+                                       for c_ in strat["drop_columns"]]), hide_index=True, use_container_width=True)
+            if strat.get("categorical_columns"):
+                st.caption("Treated as categorical codes (LLM): " + ", ".join(strat["categorical_columns"]))
+        rv = read_json(run_dir / "review.json")
+        if rv and rv.get("issues"):
+            st.caption("Reviewer flagged: " + "; ".join(rv["issues"]))
+    with t3:
+        if prof:
+            dr = (strat or {}).get("drop_reasons", {})
+            dfp = pd.DataFrame([{"column": c_["name"], "kind": c_["kind"], "missing %": round(100 * c_["missing_frac"], 1),
+                                 "unique": c_["n_unique"], "single-column F1": c_.get("target_assoc"),
+                                 "flags": ", ".join(c_["flags"] + [f"sentinel {s}" for s in c_.get("sentinel_values", [])]),
+                                 "decision": f"dropped ({dr[c_['name']]})" if c_["name"] in dr else "used"}
+                                for c_ in prof["columns"]])
+            st.dataframe(dfp, hide_index=True, use_container_width=True, height=420)
+            st.caption("The LLM sees only this kind of statistics table — never raw rows. "
+                       f"Duplicate feature rows: {prof['n_duplicate_feature_rows']:,}.")
+            sig = (read_json(run_dir / "split_info.json") or {}).get("signature")
+            if sig and sig.get("found"):
+                s = sig["test_strata"]
+                st.info(f"**Split signature detected:** the test set was split by `{' + '.join(sig['key'])}`. "
+                        f"{100 * s['unseen']:.0f} % of test rows are unseen entities, so CV groups by this key.")
+    with t4:
+        if pkg:
+            st.markdown(f"**`{pkg['project_dir']}`** — generated tests: **{pkg['tests_summary']}**")
+            st.code("\n".join(sorted(pkg["files"])), language=None)
+            proj = Path(pkg["project_dir"])
+            proj = proj if proj.is_absolute() else REPO / proj
+            if pkg.get("submission_path"):
+                sub = proj / "submission.csv"
+                if sub.is_file():
+                    st.download_button("Download submission.csv", sub.read_bytes(), "submission.csv", "text/csv")
+            card = proj / "model_card.md"
+            if card.is_file():
+                with st.expander("Model card"):
+                    st.markdown(card.read_text(encoding="utf-8"))
+    if pkg:
+        proj = Path(pkg["project_dir"])
+        st.markdown("---")
+        predict_demo(proj if proj.is_absolute() else REPO / proj, run_dir)
+    with t5:
+        st.code((run_dir / "summary.md").read_text(encoding="utf-8") if (run_dir / "summary.md").is_file() else "", language="markdown")
+        with st.expander("log.jsonl (every event)"):
+            st.code((run_dir / "log.jsonl").read_text(encoding="utf-8")[-20000:], language="json")
+
+
+def predict_demo(proj: Path, run_dir: Path | None = None) -> None:
+    st.markdown("#### Try the deployed model")
+    meta = read_json(proj / "metadata.json")
+    cfg = read_json(run_dir / "config.json") if run_dir else None
+    src = (cfg or {}).get("test") or st.session_state.get("last_test")
+    if src and not Path(src).is_absolute():
+        src = str(REPO / src)
+    if not meta or not src or not Path(src).is_file():
+        st.caption("Run with a test file to try batch predictions here.")
+        return
+    n = st.select_slider("Rows to score", options=[100, 500, 1000, 5000], value=1000, key=f"n_{proj.name}")
+    if st.button(f"Predict {n:,} rows", key=f"p_{proj.name}"):
+        import joblib
+        df = pd.read_csv(src, dtype=str, keep_default_na=True).head(n)
+        model = joblib.load(proj / "model.joblib")
+        model.predict(df.head(3))
+        t = time.perf_counter()
+        pred = model.predict(df)
+        ms = (time.perf_counter() - t) * 1000
+        st.success(f"{len(pred):,} rows scored in **{ms:.0f} ms** on this laptop, no network, no LLM.")
+        idc = meta.get("id_column")
+        out = pd.DataFrame({idc or "row": df[idc] if idc in df.columns else range(len(df)), meta["target"]: pred})
+        st.dataframe(out.head(15), hide_index=True)
+
+
+# --------------------------------------------------------------------------- page
+st.markdown("## ⚙️ Agentic AutoML")
+st.caption("Any tabular CSV → profiled, honestly validated, packaged and tested classifier. "
+           "Python does the maths; two small LLM agents make the judgement calls on a statistics-only profile.")
+
+with st.sidebar:
+    st.markdown("### New run")
+    dsets = datasets()
+    choice = st.selectbox("Dataset", list(dsets) + ["Upload your own CSV …"])
+    up_train = up_test = None
+    if choice.startswith("Upload"):
+        up_train = st.file_uploader("Training CSV (with label column)", type=["csv"])
+        up_test = st.file_uploader("Test CSV (optional, without label)", type=["csv"])
+    target = st.text_input("Target column", value="", placeholder="auto-detect")
+    mode = st.radio("Agents", list(LLM_MODES), index=1 if key_present("anthropic") else 0)
+    prov = LLM_MODES[mode][-1]
+    if prov in ("anthropic", "openrouter") and not key_present(prov):
+        st.warning("No API key found in `.env` — the run will fall back to the deterministic rules.")
+    cpus = os.cpu_count() or 2
+    n_jobs = st.slider("CPU cores", 1, cpus, max(1, min(cpus - 2, 6)))
+    budget = st.select_slider("Time budget (s)", options=[45, 60, 120, 300, 600, 900], value=120)
+    go = st.button("▶ Run pipeline", type="primary", use_container_width=True)
+    st.markdown("---")
+    st.markdown("### Previous runs")
+    past = sorted([p for p in RUNS.glob("*") if (p / "run_summary.json").is_file()],
+                  key=lambda p: p.stat().st_mtime, reverse=True)[:40]
+    labels = {f"{p.name}": p for p in past}
+    pick = st.selectbox("Open a finished run", ["—"] + list(labels))
+
+if go:
+    if choice.startswith("Upload"):
+        if not up_train:
+            st.error("Please upload a training CSV.")
+            st.stop()
+        d = UPLOADS / datetime.now().strftime("%Y%m%d-%H%M%S")
+        d.mkdir(parents=True, exist_ok=True)
+        (d / up_train.name).write_bytes(up_train.getvalue())
+        spec = {"train": d / up_train.name, "test": None, "target": None}
+        if up_test:
+            (d / up_test.name).write_bytes(up_test.getvalue())
+            spec["test"] = d / up_test.name
+    else:
+        with st.spinner("Preparing dataset …"):
+            spec = resolve(dsets[choice])
+    run_id = "ui-" + datetime.now().strftime("%H%M%S") + "-" + Path(spec["train"]).parent.name[:20].lower()
+    cmd = [sys.executable, "-m", "automl", "run", "--train", str(spec["train"]), "--budget", str(budget),
+           "--n-jobs", str(n_jobs), "--run-id", run_id, "--quiet", *LLM_MODES[mode]]
+    if spec.get("test"):
+        cmd += ["--test", str(spec["test"])]
+        st.session_state["last_test"] = str(spec["test"])
+    tgt = target.strip() or spec.get("target")
+    if tgt:
+        cmd += ["--target", tgt]
+    st.markdown("##### Command (exactly what runs)")
+    st.code(" ".join(Path(c).name if i == 0 else c for i, c in enumerate(cmd)).replace(str(REPO) + os.sep, ""), language="bash")
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.Popen(cmd, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+    run_dir = RUNS / run_id
+    cards, timer, feed_box = st.empty(), st.empty(), st.empty()
+    t0 = time.perf_counter()
+    while True:
+        done = proc.poll() is not None
+        events = read_jsonl(run_dir / "log.jsonl")
+        cards.markdown(stage_cards(stage_state(events, done)), unsafe_allow_html=True)
+        timer.caption(f"⏱ {time.perf_counter() - t0:.0f} s elapsed" + ("" if done else " — running"))
+        lines = [x for x in (pretty(e) for e in events) if x]
+        feed_box.markdown('<div class="feed">' + "<br>".join(lines[-14:]) + "</div>", unsafe_allow_html=True)
+        if done:
+            break
+        time.sleep(0.6)
+    out, err = proc.communicate()
+    if proc.returncode not in (0, 5):
+        st.error(f"Run failed (exit {proc.returncode}).")
+        st.code((err or out)[-3000:])
+    st.session_state["current_run"] = str(run_dir)
+    st.markdown("---")
+    render_results(run_dir)
+elif pick != "—":
+    st.markdown(f"##### Run `{pick}`")
+    events = read_jsonl(labels[pick] / "log.jsonl")
+    st.markdown(stage_cards(stage_state(events, True)), unsafe_allow_html=True)
+    st.markdown("---")
+    render_results(labels[pick])
+elif st.session_state.get("current_run"):
+    rd = Path(st.session_state["current_run"])
+    st.markdown(f"##### Run `{rd.name}`")
+    st.markdown(stage_cards(stage_state(read_jsonl(rd / "log.jsonl"), True)), unsafe_allow_html=True)
+    st.markdown("---")
+    render_results(rd)
+else:
+    st.info("Choose a dataset on the left and press **Run pipeline** — or open a finished run.")
+    c = st.columns(3)
+    c[0].markdown("**1 · Profile**  \nTypes, dates, missing values, duplicates, leaks and how train/test were split — "
+                  "computed in Python.")
+    c[1].markdown("**2 · Agents decide**  \nA strategist and a reviewer (Claude) judge column meaning and results "
+                  "from a statistics-only table. Without a key, rules take over.")
+    c[2].markdown("**3 · Train, test, ship**  \nHonest CV against baselines on identical folds, then a "
+                  "self-contained project with 18 passing tests and a submission file.")

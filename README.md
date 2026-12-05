@@ -67,6 +67,17 @@ Expand-Archive -Path "$HOME\Downloads\Case_3_hackathon-dataset-automl-retail_1.z
 Calling `.\.venv\Scripts\python.exe` directly avoids the PowerShell script-execution policy of `Activate.ps1`.
 If `py` is not found, use `python` (Python 3.11-3.13 from python.org or the Microsoft Store).
 
+### Live demo UI (browser)
+
+```bash
+python -m streamlit run ui/app.py          # Windows: .\.venv\Scripts\python.exe -m streamlit run ui\app.py
+```
+Opens http://localhost:8501: pick a dataset (case, demo with a post-outcome trap, test bed, or upload a CSV),
+choose the agents (rules / Claude / OpenRouter / offline mock), cores and budget, press **Run pipeline**. The page shows
+the exact CLI command, the stages live, every model score as it arrives, the agents' decisions with their rationale,
+cost, the data profile, the generated project (download `submission.csv`) and a batch-prediction speed test.
+Finished runs can be re-opened from the sidebar (backup if a live run is not possible).
+
 ### Run on the case data
 
 ```bash

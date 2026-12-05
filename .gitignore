@@ -33,3 +33,4 @@ output/
 !.env.example
 .pytest_cache/
 benchmarks/datasets/
+ui_uploads/
