@@ -133,6 +133,20 @@ Context: another team reported LightGBM macro-F1 0.9675 (0.9696 tuned) and Extra
 - The same HistGB scored 0.9646 in `xgb_blend_check.py` and 0.9669 here: the only difference is column order. So ±0.002 is noise even for a deterministic model.
 - Not adopted. If built later: a Profiler/Modeler step that ranks columns inside the training folds and keeps the smallest set within ~0.003 of the full score, reported in the model card.
 
+### Outside "3-5x faster" speed knobs, 18:42-18:49, `speed_knobs.py`
+Claim: colsample 0.7, max_bin 127, higher learning rate with early stopping, and high-cardinality IDs as numbers would cut cross-validation from ~145 s to 25-45 s with no F1 loss. Its premise (1,000 trees at lr 0.03, 160,000 trees) does not match our pipeline (LightGBM 400 at lr 0.05 + HistGB 300, about 56,000 trees over 5 folds). Same grouped folds, quiet CPU, 5-fold fit times:
+
+| Variant | Macro-F1 | 5-fold fit |
+| :--- | :--- | ---: |
+| LightGBM, pipeline settings | 0.9610 | 44.1 s |
+| + `distributor_id`, `assortment_wave_id` as integer codes | 0.9589 | 45.3 s |
+| + colsample 0.7 + max_bin 127 | 0.9607 | 42.5 s |
+| + all three | 0.9599 | 41.4 s |
+| HistGB, pipeline settings | 0.9646 | 75.3 s |
+| + max_bins 127 + max_features 0.7 (IDs >127 values as codes, required) | 0.9587 | 78.4 s |
+
+- At most ~6% faster (LightGBM), HistGB not faster at all, and F1 drops 0.000-0.006. The 3-5x claim does not hold here. Early stopping was already shown to cost ~0.02 F1. Not adopted.
+
 ## Why the ceiling is about 0.965
 - Fold-to-fold spread is ± 0.014 and seed noise ± 0.003, while the remaining gap is a handful of rows.
 - The test set has ~15,944 rows, so CONTACT_03 has only about 10 test rows. The real test score will move by about ± 0.01 by chance alone.
@@ -163,5 +177,8 @@ python experiments/toward_097/xgb_blend_check.py . <folder with xgboost installe
 ```
 ```powershell
 python experiments/toward_097/trees_and_pruning.py .
+```
+```powershell
+python experiments/toward_097/speed_knobs.py .
 ```
 `runs/` is not committed; the mix and scaling tests need a run folder that has `oof_predictions.csv`.
