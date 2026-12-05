@@ -34,7 +34,7 @@ Then give me a short plan, one line per slide: title, the one message, and the n
 - **Every number must come from those files.** Never invent, round up or "improve" a number. Next to each number, keep an HTML comment that names the file it came from, for example `<!-- docs/solo_timings.md -->`.
 - If two files disagree, the newest one wins (`docs/solo_timings.md` and `STATUS.md` are newer than `PRESENTATION_GUIDE.md` and `deck.html`). List every disagreement for me at the end.
 - **The newest numbers (from `docs/solo_timings.md`) are:**
-  - Final model: a blend, grouped cross-validation macro-F1 about **0.965** (runs: 0.9650, 0.9656, 0.9645).
+  - Final model: a blend, grouped cross-validation macro-F1 about **0.96** (four runs: 0.961 to 0.966; the submitted run scored 0.961). Show it as 0.96.
   - Official DecisionTree baseline: **0.912**.
   - A model that is one setting wrong collapses to **under 0.25** in the 40-second demo (0.12–0.25 measured). The Evaluator catches it and recovers to about **0.97**. That is the demo.
   - Full run: about **3.5 minutes** (194–209 s). Forced demo: about **40 seconds** (38–42 s).
@@ -51,7 +51,7 @@ Then give me a short plan, one line per slide: title, the one message, and the n
 2. Problem: 16 buying contacts, the rule engine broke, every new table still needs a data scientist.
 3. Our answer: an animated pipeline diagram: data → Profiler → Modeler → Evaluator → Packager → ready project. Each step lights up in turn.
 4. Demo: a big "live demo" slide with a placeholder for the backup video (`demo.mp4`, which Vamshi records). Use a `<video>` tag that still looks fine if the file is missing.
-5. Results: 0.965 against 0.912 as an animated bar, plus run time and cost.
+5. Results: 0.96 against 0.91 as an animated bar, plus run time and cost.
 6. Why agents, not a script: the collapse-and-recovery story (0.13 → 0.97) as an animated chart.
 7. Works on any table: the results from `docs/reusability_results.md` as a small table or chart.
 8. Next steps, and a thank-you slide with the GitHub link.

@@ -8,7 +8,7 @@ Every number here comes from a run log under `runs/` (not committed) or from the
 | :--- | :--- |
 | Majority class | 0.050 |
 | Official DecisionTree baseline | 0.912 ± 0.009 |
-| **Our default: balanced LightGBM + HistGB blend** | **0.965 ± 0.014** |
+| **Our default: balanced LightGBM + HistGB blend** | **about 0.96** (0.961 to 0.966 across four runs, fold SD ~0.014) |
 
 - Three solo full runs: 0.9650, 0.9656, 0.9645 (`docs/solo_timings.md`).
 - The final submission run (`submissions/predictions_final.csv`, run `20261205T145539Z-7434dda3`) scored 0.9613 ± 0.014. Same code; the Profiler's feature plan differed (it treated two revision numbers as categories and added two date differences). Across the four live runs: 0.961 to 0.966. Safe wording on stage: "about 0.96, versus 0.91 for the official baseline".
@@ -34,7 +34,7 @@ The demo forces an unweighted LightGBM. It ignores the small contacts and scores
 
 | Dataset | Blend | DecisionTree |
 | :--- | :--- | :--- |
-| Retail case (16 classes) | 0.965 | 0.912 |
+| Retail case (16 classes) | 0.961–0.966 | 0.912 |
 | OpenML Adult (2 classes) | 0.803 | 0.764 |
 | OpenML Car (4 classes) | 0.982 | 0.953 |
 | Synthetic "gauntlet" with a planted leak (3 classes, 3 folds) | 0.402 | 0.368 |

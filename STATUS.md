@@ -49,15 +49,16 @@ All three files: 15,944 rows, pass the official `baseline/evaluate.py` loader. I
 - **Codex is out of quota** and stopped. Claude finished part C: the final run (`runs/freeze_release.py`, started by Codex 15:55, done 16:24, exit 0, all 4 agents "llm", 3 packaged tests passed) → `submissions/predictions_final.csv`, entry in `submissions/README.md`, `output_model_project/` now holds this full run, Codex's pitch edits committed, tag `freeze-candidate`.
 - **Final run scored 0.9613**, below the 0.965 solo runs. Same code (no `.py` change since `78a63ab`); the Profiler's feature plan differed (two revision numbers as categorical, two extra date diffs). Four live runs: 0.961-0.966. Predictions agree 99.9% with the 0.9656 run. On stage say "about 0.96"; the deck still says 0.965 (mean of the 3 solo runs).
 - The 1,700 s wall time is not representative: an Antigravity CatBoost script (scratch folder outside the repo) used ~11 of 16 cores until the user stopped it at ~16:21. Keep quoting the solo timings.
-- Not done: fresh-clone test, push.
+- Fresh-clone test (16:40, new venv from `requirements.txt`): 14/14 tests pass. The first try had 2 timeouts while the CatBoost script hogged the CPU; both pass on rerun (26 s).
+- Deck and guide now say "0.96" for the case score (the submitted run is 0.961), matching the stage wording.
 
 ## Open issues to check when Codex reports
 1. ~~Solo full-run time~~ → ~202 s. ~~Blend adopted?~~ → yes. ~~Packager reliability~~ → 4/4 "llm" in all 6 runs. ~~Demo ≤ 45 s~~ → ~39 s.
-2. Per-fold table for blend vs LightGBM: confirm the ≥ 4/5 paired folds in the run log, not just the means.
+2. ~~Paired folds~~ → blend beat LightGBM on 4/5 folds (0.9793/0.9517/0.9464/0.9738/0.9711 vs 0.9805/0.9477/0.9410/0.9667/0.9631, run `20261205T140112Z-b5797a70`); HistGB alone 3/5.
 3. ~~Does the blend still beat the DecisionTree on the gauntlet, Adult and Car?~~ → yes on all three (`runs/freeze_blend_*`).
 4. ~~`output_model_project/` holds a one-fold demo run~~ → now the full final run. A demo recording will overwrite it again: record with `--out` pointing elsewhere.
 5. ~~Final predictions file, tag `freeze-candidate`~~ → done. Push still pending.
-6. Send the final numbers to the pitch team (0.965, ~3.5 min, ~39 s demo, ~$0.0017 per run) and fill the `[TBD]` on the results slide.
+6. ~~`[TBD]` on the results slide~~ → filled in `presentation/deck.html`. Still: send the final deck/numbers to the pitch team (about 0.96, ~3.5 min, ~39 s demo, ~$0.0017 per run, demo collapse under 0.25 → 0.97).
 
 ## Remaining timeline
 - by 17:30 feature freeze → record the backup demo video (screen recording of the forced-collapse demo).

@@ -8,7 +8,7 @@
 
 ## 1. The story in one breath (learn this by heart)
 
-> Retail teams route every product to one of 16 buying contacts, and the old rule engine broke. We built a team of four AI agents that turns any table into a tested, ready-to-run model, on its own. One agent reads the data, one picks the model, one checks the model isn't broken, one packages it. On the real data we score 0.965, against 0.91 for the official baseline, for under a fifth of a cent of AI cost per run, and no data rows ever leave the computer.
+> Retail teams route every product to one of 16 buying contacts, and the old rule engine broke. We built a team of four AI agents that turns any table into a tested, ready-to-run model, on its own. One agent reads the data, one picks the model, one checks the model isn't broken, one packages it. On the real data we score about 0.96, against 0.91 for the official baseline, for under a fifth of a cent of AI cost per run, and no data rows ever leave the computer.
 
 ---
 
@@ -38,7 +38,7 @@ Scores are "macro-F1": the average score across all 16 contacts, so small contac
 | :--- | :--- |
 | Guessing the most common contact | 0.05 |
 | Official baseline (decision tree) | 0.91 |
-| **Our four agents** | **0.965** |
+| **Our four agents** | **0.96** (0.961 to 0.966 across runs) |
 
 **The "broken model" demo**
 | Step | Score |
@@ -57,7 +57,7 @@ Scores are "macro-F1": the average score across all 16 contacts, so small contac
 **Works on other data too (same command, no code changes)**
 | Dataset | Ours | Official-style baseline |
 | :--- | :--- | :--- |
-| Retail case (16 contacts) | 0.965 | 0.91 |
+| Retail case (16 contacts) | 0.96 | 0.91 |
 | Adult income (public, 2 classes) | 0.80 | 0.76 |
 | Car evaluation (public, 4 classes) | 0.98 | 0.95 |
 | Our own "nasty" test file with a hidden trap column | 0.40 | 0.37 |
