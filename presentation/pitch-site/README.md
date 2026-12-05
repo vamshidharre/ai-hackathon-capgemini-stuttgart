@@ -23,7 +23,7 @@ Sprechernotizen: Pop-ups für die Seite erlauben, falls sich das Notizfenster ni
 
 ## Demo-Video
 
-Die Backup-Aufnahme als `demo.mp4` neben `index.html` legen. Solange sie fehlt, spielt Folie 4 das Log eines echten Demo-Laufs ab.
+`demo.mp4` ist die gekürzte Aufnahme eines echten Demo-Laufs (24 s, 23 s Training übersprungen). Fehlt die Datei, spielt Folie 4 stattdessen das Log eines echten Demo-Laufs ab.
 
 ## PDF-Backup
 

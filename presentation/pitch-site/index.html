@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>Agentic AutoML · MECB</title>
 <meta name="description" content="Vier KI-Agenten machen aus jeder Tabelle ein getestetes, sofort lauffähiges Machine-Learning-Projekt. AI Hackathon × Capgemini, Case 3. Team MECB.">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -120,12 +120,12 @@
     </ol>
   </div>
   <p class="caption">Demo&#8209;Lauf: etwa 40 Sekunden.<!-- docs/solo_timings.md: forced demo 37.71–41.69 s, mean 39.17 s --></p>
-  <aside class="notes" data-time="1:40 – 3:40">
+  <aside class="notes" data-time="1:40 – 3:15">
     Live-Lauf oder das Backup-Video (P drücken oder auf das Video klicken). Ohne Video spielt die Folie das Log eines echten Demo-Laufs ab.
     Auf drei Dinge zeigen: (a) Der Profiler erklärt, welche Spalten er entfernt hat und warum;
     (b) der Evaluator lehnt das kaputte Modell ab (unter 0,25) und aktiviert Klassengewichte, zurück auf etwa 0,97;
     (c) die Tests des erzeugten Projekts laufen durch.
-    Die ganze Demo dauert etwa 40 Sekunden.
+    Die ganze Demo dauert etwa 40 Sekunden. Das Video ist gekürzt (23 s Training übersprungen) und läuft 24 Sekunden.
   </aside>
 </section>
 
@@ -158,7 +158,7 @@
     <div class="stat"><span class="stat-num">0,0017 $</span><span class="stat-label">KI&#8209;Kosten pro Lauf</span></div><!-- docs/results_for_pitch.md "about $0.0017" -->
     <div class="stat"><span class="stat-num">0,02 €</span><span class="stat-label">Rechenkosten pro Lauf</span></div><!-- docs/results_for_pitch.md "about €0.02" -->
   </div>
-  <aside class="notes" data-time="3:40 – 4:15">
+  <aside class="notes" data-time="3:15 – 3:50">
     Der Score ist Macro-F1: der Durchschnitt über alle 16 Kontakte, kleine Kontakte zählen also genauso viel wie große.
     Wir erreichen etwa 0,96 (0,961 bis 0,966 über vier Live-Läufe), gegenüber 0,91 für die offizielle Entscheidungsbaum-Baseline. Den größten Kontakt zu raten ergibt 0,05.
     Ein Komplettlauf dauert etwa dreieinhalb Minuten. Die KI kostet etwa 0,0017 Dollar pro Lauf, weniger als ein Fünftel Cent. Rechenkosten etwa 2 Euro-Cent.
@@ -166,9 +166,58 @@
   </aside>
 </section>
 
-<!-- ===== FOLIE 6: WARUM AGENTEN ===== -->
+<!-- ===== FOLIE 6: SO WURDE DAS TRAINING BESSER ===== -->
+<section class="slide slide-train" data-title="So wurde das Training besser">
+  <p class="section"><b>05</b> So wurde das Training besser</p>
+  <h2>Vom Entscheidungsbaum zum Blend.</h2>
+  <div class="train">
+    <ol class="train-steps" aria-label="Macro-F1 je Trainingsschritt: Entscheidungsbaum 0,912; LightGBM Standard 0,06 bis 0,13; mit Klassengewichten 0,960; Blend mit HistGB 0,965">
+      <li class="train-row" style="--v:0.912; --d:0">
+        <span class="train-label"><b>Entscheidungsbaum</b><small>Tiefe 20 · offizielle Baseline</small></span>
+        <span class="bar-track"><span class="bar-fill muted"></span></span>
+        <span class="bar-value">0,912</span><!-- STATUS.md / docs/results_for_pitch.md: 0.912 ± 0.009 -->
+        <span class="train-delta">Start</span>
+      </li>
+      <li class="train-row is-bad" style="--v:0.13; --d:1">
+        <span class="train-label"><b>LightGBM, Standard</b><small>ohne Klassengewichte</small></span>
+        <span class="bar-track"><span class="bar-fill muted"></span></span>
+        <span class="bar-value">0,06–0,13</span><!-- STATUS.md "Default LightGBM without class weights collapses (0.06 to 0.13)"; docs/results_for_pitch.md: full-size 400-tree runs -->
+        <span class="train-delta">bricht ein</span>
+      </li>
+      <li class="train-row" style="--v:0.960; --d:2">
+        <span class="train-label"><b>+ Klassengewichte</b><small>„balanced“, 400 Bäume</small></span>
+        <span class="bar-track"><span class="bar-fill"></span></span>
+        <span class="bar-value">0,960</span><!-- STATUS.md: LightGBM balanced 400 trees 0.960 ± 0.014 (paired folds 0.9598) -->
+        <span class="train-delta">+0,048</span>
+      </li>
+      <li class="train-row is-ours" style="--v:0.965; --d:3">
+        <span class="train-label"><b>+ HistGB&#8209;Blend</b><small>+ HistGB, 300 Runden</small></span>
+        <span class="bar-track"><span class="bar-fill"></span></span>
+        <span class="bar-value">0,965</span><!-- docs/solo_timings.md: solo runs 0.9650 / 0.9656 / 0.9645; docs/results_for_pitch.md: blend won 4 of 5 folds (0.9645 vs 0.9598) -->
+        <span class="train-delta">+0,005</span>
+      </li>
+    </ol>
+    <ul class="why-points train-rejected">
+      <li><strong>Getestet, nicht übernommen</strong>Nur wenn der Mittelwert steigt und 4 von 5 Folds gewinnen.</li>
+      <li><strong>Early Stopping</strong>0,927: schlechter.</li><!-- STATUS.md "Early stopping hurts": 0.927 -->
+      <li><strong>800 / 1.000 Bäume</strong>Kein Gewinn, 2,5× langsamer.</li><!-- docs/experiments_toward_097.md: 0.9645 → 0.9644 / 0.9643 -->
+      <li><strong>Neue Merkmale, XGBoost</strong>Im Rauschen oder schlechter.</li><!-- docs/experiments_toward_097.md: feature screen +0.000 to +0.002; LightGBM + XGBoost won 1 of 5 folds -->
+    </ul>
+  </div>
+  <p class="caption">Macro&#8209;F1, gleiche 5 gruppierte Folds. Eingereichter Lauf: 0,961, daher „etwa 0,96“.</p><!-- docs/results_for_pitch.md: final submission run 0.9613 -->
+  <aside class="notes" data-time="3:50 – 4:15">
+    So haben wir das Training verbessert, alles auf denselben fünf gruppierten Folds gemessen.
+    Start: der offizielle Entscheidungsbaum mit 0,912.
+    LightGBM mit Standard-Einstellungen bricht ein (0,06 bis 0,13), weil es die kleinen Kontakte ignoriert.
+    Mit Klassengewichten („balanced“) und 400 Bäumen: 0,960.
+    Dazu ein zweites Modell, HistGradientBoosting mit 300 Runden; wir mitteln die Wahrscheinlichkeiten: etwa 0,965 in drei Solo-Läufen. Der eingereichte Lauf hatte 0,961, deshalb sagen wir „etwa 0,96“.
+    Unsere Regel: Eine Änderung kommt nur rein, wenn der Mittelwert steigt und sie mindestens 4 von 5 Folds gewinnt. Early Stopping, mehr Bäume, neue Merkmale und ein XGBoost-Blend haben das nicht geschafft.
+  </aside>
+</section>
+
+<!-- ===== FOLIE 7: WARUM AGENTEN ===== -->
 <section class="slide slide-why" data-title="Warum Agenten statt Skript?">
-  <p class="section"><b>05</b> Warum Agenten statt Skript?</p>
+  <p class="section"><b>06</b> Warum Agenten statt Skript?</p>
   <h2>Agenten erhöhen den Score nicht.<br>Sie verhindern, dass er einbricht.</h2>
   <div class="why">
     <svg class="collapse-chart" viewBox="0 0 900 470" role="img" aria-label="Mit einer falschen Einstellung fällt das Modell unter 0,25 Macro-F1, weit unter die Baseline von 0,91. Der Evaluator blockiert es und kommt zurück auf 0,97.">
@@ -212,9 +261,9 @@
   </aside>
 </section>
 
-<!-- ===== FOLIE 7: JEDE TABELLE ===== -->
+<!-- ===== FOLIE 8: JEDE TABELLE ===== -->
 <section class="slide slide-reuse" data-title="Funktioniert mit jeder Tabelle">
-  <p class="section"><b>06</b> Funktioniert mit jeder Tabelle</p>
+  <p class="section"><b>07</b> Funktioniert mit jeder Tabelle</p>
   <h2>Gleicher Befehl. Kein neuer Code.</h2>
   <div class="legend" aria-hidden="true">
     <span><i class="sw sw-ours"></i>Unsere Pipeline</span>
@@ -259,9 +308,9 @@
   </aside>
 </section>
 
-<!-- ===== FOLIE 8: NÄCHSTE SCHRITTE ===== -->
+<!-- ===== FOLIE 9: NÄCHSTE SCHRITTE ===== -->
 <section class="slide slide-next" data-title="Nächste Schritte">
-  <p class="section"><b>07</b> Nächste Schritte</p>
+  <p class="section"><b>08</b> Nächste Schritte</p>
   <h2>Vom Hackathon zum täglichen Werkzeug.</h2>
   <ol class="steps">
     <li><b>1</b>Direkt aus einer Datenbanktabelle im Unternehmen lesen.</li>
@@ -275,7 +324,7 @@
   </aside>
 </section>
 
-<!-- ===== FOLIE 9: DANKE ===== -->
+<!-- ===== FOLIE 10: DANKE ===== -->
 <section class="slide slide-thanks" data-title="Vielen Dank">
   <h1>Vielen Dank.</h1>
   <p class="lead">Jede Tabelle rein. Ein getestetes, lauffähiges Modell raus.</p>
@@ -291,7 +340,7 @@
 
 </main>
 
-<div class="counter" aria-hidden="true"><span class="counter-now">01</span> / <span class="counter-total">09</span></div>
+<div class="counter" aria-hidden="true"><span class="counter-now">01</span> / <span class="counter-total">10</span></div>
 
 <script src="slides.js?v=4"></script>
 </body>

@@ -1,6 +1,6 @@
 # Local AutoML for tabular classification
 
-> **Pitch deck (German, 9 slides), open in the browser:** https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/
+> **Pitch deck (German, 10 slides), open in the browser:** https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/
 > Use → / Space to move, **F** for fullscreen, **S** for speaker notes. Files: [`presentation/pitch-site/`](presentation/pitch-site/). Offline: [how](#pitch-deck).
 
 Train a binary or multiclass classifier from a CSV.
@@ -49,7 +49,7 @@ The command runs the same CLI and summarizes the run log and metrics. It accepts
 
 ## Pitch deck
 
-**[Open the pitch deck → `presentation/pitch-site/`](presentation/pitch-site/)** (in German, 9 slides, 6 minutes)
+**[Open the pitch deck → `presentation/pitch-site/`](presentation/pitch-site/)** (in German, 10 slides, 6 minutes)
 
 Online: https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/
 
