@@ -31,10 +31,10 @@ LLM_MODES = {"Rules only (no LLM)": ["--no-llm"], "Claude (Anthropic API)": ["--
              "OpenRouter": ["--llm", "openrouter"], "Offline mock LLM": ["--llm", "mock"]}
 BLUE, GREY, INK, MUTED = "#257de0", "#b4b4b4", "#191919", "#666666"
 
-st.set_page_config(page_title="Agentic AutoML", page_icon="⚙️", layout="wide")
+st.set_page_config(page_title="Agentic AutoML", page_icon="⚙️", layout="wide", initial_sidebar_state="expanded")
 st.markdown("""
 <style>
-#MainMenu, footer, [data-testid="stToolbar"] {visibility: hidden;}
+#MainMenu, footer, [data-testid="stAppDeployButton"] {visibility: hidden;}
 .block-container {padding-top: 1.6rem; max-width: 1400px;}
 .stage {border-radius: 10px; padding: 10px 12px; border: 1px solid #e6e6e6; background: #fafafa; min-height: 74px;}
 .stage .name {font-size: 0.82rem; color: #666; text-transform: uppercase; letter-spacing: .04em;}
