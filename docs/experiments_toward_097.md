@@ -65,6 +65,7 @@ Out-of-fold predictions of the submitted run (`runs/20261205T145539Z-7434dda3/oo
 | Antigravity's numbers on its random split | `check_antigravity.py` | 0.9663 / 0.9673 (duplicates leak) | Not comparable |
 | Early stopping (earlier, by Codex) | — | 0.927 | Worse |
 | Blend's LightGBM 400 → 800 / 1,000 trees (real pipeline, `--no-llm`, only `n_estimators` changed; 17:20-17:38) | `trees_run.py` | 0.9645 → 0.9644 / 0.9643, 1/5 and 1/5 folds won; full run 209 s → 531 s / 550 s (another process shared the CPU) | No gain, 2.5× slower |
+| HistGB alone vs blend, real pipeline, `--no-llm --force-model hgb` / `blend`, back to back on a quiet CPU (17:42-17:48; runs `20261205T164249Z-40ba7a8d`, `20261205T164601Z-01ddfc9d`) | CLI | F1 0.9647 vs 0.9645 (3/5 folds), balanced accuracy 0.9649 vs 0.9612, FPR 0.037% vs 0.036%; wall 135 s vs 192 s (-30%), CPU 782 s vs 1,609 s (-51%); CV 99 s vs 147 s, refit 19 s vs 27 s | Same F1, better balanced accuracy, much cheaper. Not adopted: fails the 4/5 paired rule and is unchecked on Adult/Car/gauntlet |
 
 ## Why the ceiling is about 0.965
 - Fold-to-fold spread is ± 0.014 and seed noise ± 0.003, while the remaining gap is a handful of rows.
