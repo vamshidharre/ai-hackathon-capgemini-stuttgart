@@ -14,6 +14,33 @@ train.csv (+ test.csv) ──► PROFILE ──► STRATEGIST (LLM, optional) �
 - **Honest validation:** the pipeline detects how train and test were split (entity groups) and cross-validates
   the same way; duplicate rows never leak across folds.
 
+## Results (tag `v1.0`, run `final-v1-contact`, all numbers from `runs/*/metrics.json`)
+
+Case data (64,053 rows, 16 classes, smallest class 29 rows), `--budget 900 --no-llm`, 4 CPU cores, **486 s** end to end
+(with `--budget 600` the same model and a byte-identical submission in 460 s; the optional duplicate-aware pass and
+test-mix estimate are then skipped for time):
+
+| | macro-F1 | balanced acc. |
+|---|---|---|
+| Dummy (majority), same folds | 0.050 | 0.063 |
+| DecisionTree (depth 20, balanced), same folds | 0.861 | 0.861 |
+| **Ours, strict CV** (groups = auto-detected split signature, mimics the hidden test split) | **0.911** | **0.917** |
+| Ours, duplicate-aware CV (lgbm_p2) | 0.958 | – |
+| Ours, estimate for the test population (OOF re-weighted to the test's seen/unseen mix) | 0.925 | 0.920 |
+
+The organiser's DecisionTree reference (0.947 on a random 80/20 split) is inflated by duplicate/related rows; on
+honest folds it scores 0.86. Our model: `mean(lgbm_p2, lgbm_p1)` on generic AutoFeatures (105 inputs).
+Submission: `submissions/submission_v1.csv` (validated; byte-identical when re-predicted in a fresh venv).
+
+Reusability (same command, zero code changes, `pitch/testbed_summary.md`): breast_cancer, wine, iris, digits, messy,
+messy_leak, messy_post — all exit 0, all beat Dummy and DecisionTree, all generated projects 18/18 tests green.
+
+Agent value (`pitch/agent_value_demo.md`): on `messy_post` a post-outcome column inflates rules-only CV to 0.964 while
+the real hold-out is 0.866; the strategist drops it by name → honest CV 0.916, hold-out 0.902.
+
+Cost per run with LLM: ≤ 3 calls, ~2-5k tokens → ~$0.001-0.003 with Claude Haiku 5.5 (Sonnet 5.5 ~$0.02-0.06).
+Tested on Python 3.13 / pandas 3 and Python 3.11 / pandas 2.3.
+
 ## Quickstart (fresh laptop, Python 3.11–3.13)
 
 ```bash

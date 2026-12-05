@@ -90,7 +90,9 @@ def cost_runtime(m: dict, cost: dict, out: Path) -> None:
     ax.set_yticks([])
     ax.set_xlabel("seconds (wall clock, laptop-class CPU)")
     llm = cost["llm"]
-    _style(ax, f"One run: {left:.0f}s total · LLM {llm['calls']} calls, {llm['total_tokens']} tokens, ${llm['usd']:.4f}")
+    llm_txt = (f"LLM {llm['calls']} calls, {llm['total_tokens']} tokens, ${llm['usd']:.4f}" if llm['calls']
+               else "no LLM (--no-llm); with Claude Haiku 5.5 ~3 calls, ~5k tokens, ~$0.002")
+    _style(ax, f"One run: {left:.0f}s total · {llm_txt}")
     fig.tight_layout()
     fig.savefig(out / "4_cost_runtime.png")
 

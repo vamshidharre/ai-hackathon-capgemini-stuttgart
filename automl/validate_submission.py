@@ -18,13 +18,27 @@ def read_col(path, col):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--submission", required=True, type=Path)
-    ap.add_argument("--test", required=True, type=Path)
+    ap.add_argument("submission_pos", nargs="?", type=Path, help="submission.csv (or use --submission)")
+    ap.add_argument("test_pos", nargs="?", type=Path, help="test_features.csv (or use --test)")
+    ap.add_argument("--submission", type=Path)
+    ap.add_argument("--test", type=Path)
     ap.add_argument("--train", type=Path)
     ap.add_argument("--id", default="row_id")
     ap.add_argument("--target", default="contact")
     ap.add_argument("--evaluate", type=Path)
     a = ap.parse_args()
+    a.submission = a.submission or a.submission_pos
+    a.test = a.test or a.test_pos
+    if not a.submission or not a.test:
+        ap.error("submission and test file are required")
+    if a.train is None:      # organiser layout: train.csv next to test_features.csv
+        cand = a.test.parent / "train.csv"
+        a.train = cand if cand.is_file() else None
+    if a.evaluate is None:   # organiser layout: baseline/evaluate.py one level above data/
+        for base in (a.test.parent, *a.test.resolve().parents[:3]):
+            if (base / "baseline" / "evaluate.py").is_file():
+                a.evaluate = base / "baseline" / "evaluate.py"
+                break
     errors, info = [], {}
     with open(a.submission, encoding="utf-8-sig", newline="") as f:
         rows = list(csv.reader(f))
