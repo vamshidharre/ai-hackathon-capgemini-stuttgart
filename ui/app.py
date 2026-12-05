@@ -300,6 +300,8 @@ def render_results(run_dir: Path) -> None:
         proj = Path(pkg["project_dir"])
         st.markdown("---")
         predict_demo(proj if proj.is_absolute() else REPO / proj, run_dir)
+    st.markdown("---")
+    continue_panel(run_dir, m)
     with t5:
         st.code((run_dir / "summary.md").read_text(encoding="utf-8") if (run_dir / "summary.md").is_file() else "", language="markdown")
         with st.expander("log.jsonl (every event)"):
@@ -331,61 +333,39 @@ def predict_demo(proj: Path, run_dir: Path | None = None) -> None:
         st.dataframe(out.head(15), hide_index=True)
 
 
-# --------------------------------------------------------------------------- page
-st.markdown("## ⚙️ Agentic AutoML")
-st.caption("Any tabular CSV → profiled, honestly validated, packaged and tested classifier. "
-           "Python does the maths; two small LLM agents make the judgement calls on a statistics-only profile.")
+# --------------------------------------------------------------------------- runs & continued learning
+def mode_args_from(cfg: dict) -> list[str]:
+    prov = (cfg or {}).get("llm_provider", "none")
+    return ["--no-llm"] if prov in ("none", "", None) else ["--llm", prov]
 
-with st.sidebar:
-    st.markdown("### New run")
-    dsets = datasets()
-    choice = st.selectbox("Dataset", list(dsets) + ["Upload your own CSV …"])
-    up_train = up_test = None
-    if choice.startswith("Upload"):
-        up_train = st.file_uploader("Training CSV (with label column)", type=["csv"])
-        up_test = st.file_uploader("Test CSV (optional, without label)", type=["csv"])
-    target = st.text_input("Target column", value="", placeholder="auto-detect")
-    mode = st.radio("Agents", list(LLM_MODES), index=1 if key_present("anthropic") else 0)
-    prov = LLM_MODES[mode][-1]
-    if prov in ("anthropic", "openrouter") and not key_present(prov):
-        st.warning("No API key found in `.env` — the run will fall back to the deterministic rules.")
-    cpus = os.cpu_count() or 2
-    n_jobs = st.slider("CPU cores", 1, cpus, max(1, min(cpus - 2, 6)))
-    budget = st.select_slider("Time budget (s)", options=[45, 60, 120, 300, 600, 900], value=120)
-    go = st.button("▶ Run pipeline", type="primary", use_container_width=True)
-    st.markdown("---")
-    st.markdown("### Previous runs")
-    past = sorted([p for p in RUNS.glob("*") if (p / "run_summary.json").is_file()],
-                  key=lambda p: p.stat().st_mtime, reverse=True)[:40]
-    labels = {f"{p.name}": p for p in past}
-    pick = st.selectbox("Open a finished run", ["—"] + list(labels))
 
-if go:
-    if choice.startswith("Upload"):
-        if not up_train:
-            st.error("Please upload a training CSV.")
-            st.stop()
-        d = UPLOADS / datetime.now().strftime("%Y%m%d-%H%M%S")
-        d.mkdir(parents=True, exist_ok=True)
-        (d / up_train.name).write_bytes(up_train.getvalue())
-        spec = {"train": d / up_train.name, "test": None, "target": None}
-        if up_test:
-            (d / up_test.name).write_bytes(up_test.getvalue())
-            spec["test"] = d / up_test.name
-    else:
-        with st.spinner("Preparing dataset …"):
-            spec = resolve(dsets[choice])
-    run_id = "ui-" + datetime.now().strftime("%H%M%S") + "-" + Path(spec["train"]).parent.name[:20].lower()
+def subset_csv(full: Path, frac: float) -> Path:
+    """Deterministic nested subsets: one fixed shuffle, the first frac*n rows. 25 % is a prefix of 50 %, so
+    'adding data' really adds new rows to the previous ones."""
+    if frac >= 1:
+        return full
+    out = UPLOADS / "subsets" / f"{full.parent.name}_{int(round(frac * 100))}pct.csv"
+    if not out.is_file():
+        df = pd.read_csv(full, dtype=str, keep_default_na=True).sample(frac=1.0, random_state=0)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        df.head(max(50, int(round(frac * len(df))))).to_csv(out, index=False)
+    return out
+
+
+def launch_run(spec: dict, mode_args: list[str], n_jobs: int, budget: int, lineage: dict) -> Path:
+    """Start `python -m automl run` as a subprocess and render its log live. Returns the run directory."""
+    stem = Path(lineage.get("source_train") or spec["train"]).parent.name[:18].lower()
+    run_id = "ui-" + datetime.now().strftime("%H%M%S") + "-" + stem + (f"-{lineage['step']}" if lineage.get("step") else "")
     cmd = [sys.executable, "-m", "automl", "run", "--train", str(spec["train"]), "--budget", str(budget),
-           "--n-jobs", str(n_jobs), "--run-id", run_id, "--quiet", *LLM_MODES[mode]]
+           "--n-jobs", str(n_jobs), "--run-id", run_id, "--quiet", *mode_args]
     if spec.get("test"):
         cmd += ["--test", str(spec["test"])]
         st.session_state["last_test"] = str(spec["test"])
-    tgt = target.strip() or spec.get("target")
-    if tgt:
-        cmd += ["--target", tgt]
+    if spec.get("target"):
+        cmd += ["--target", spec["target"]]
     st.markdown("##### Command (exactly what runs)")
-    st.code(" ".join(Path(c).name if i == 0 else c for i, c in enumerate(cmd)).replace(str(REPO) + os.sep, ""), language="bash")
+    st.code(" ".join(Path(c).name if i == 0 else c for i, c in enumerate(cmd)).replace(str(REPO) + os.sep, ""),
+            language="bash")
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.Popen(cmd, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
     run_dir = RUNS / run_id
@@ -405,21 +385,163 @@ if go:
     if proc.returncode not in (0, 5):
         st.error(f"Run failed (exit {proc.returncode}).")
         st.code((err or out)[-3000:])
+    if run_dir.is_dir():
+        (run_dir / "ui_lineage.json").write_text(json.dumps(lineage, indent=1), encoding="utf-8")
     st.session_state["current_run"] = str(run_dir)
+    return run_dir
+
+
+def continue_panel(run_dir: Path, m: dict) -> None:
+    st.markdown("#### Continue learning — give the model more labeled data")
+    st.caption("The model is retrained from scratch on old + new rows (reliable and reproducible), "
+               "then compared with this run on the same test data.")
+    cfg = read_json(run_dir / "config.json") or {}
+    lin = read_json(run_dir / "ui_lineage.json") or {}
+    base_job = {"mode_args": mode_args_from(cfg), "n_jobs": int(cfg.get("n_jobs", 2)), "budget": int(cfg.get("budget_s", 120))}
+    test, target = cfg.get("test"), m.get("target")
+    a, b = st.columns(2)
+    with a:
+        frac = float(lin.get("fraction", 1.0))
+        src = lin.get("source_train")
+        if src and frac < 1:
+            nxt = [f for f in (0.25, 0.5, 0.75, 1.0) if f > frac + 1e-9]
+            to = st.selectbox("Add more rows of the same dataset", [f"{int(frac*100)}% → {int(f*100)}%" for f in nxt],
+                              key=f"more_{run_dir.name}")
+            if st.button("➕ Add data & retrain", key=f"go_more_{run_dir.name}", type="primary"):
+                f_new = nxt[[f"{int(frac*100)}% → {int(f*100)}%" for f in nxt].index(to)]
+                st.session_state["pending"] = {**base_job, "spec": {"train": subset_csv(Path(src), f_new), "test": test,
+                                                                    "target": target},
+                                               "lineage": {"source_train": src, "fraction": f_new, "parent": run_dir.name,
+                                                           "step": int(lin.get("step", 0)) + 1,
+                                                           "how": f"added rows: {int(frac*100)}% → {int(f_new*100)}%"}}
+                st.session_state["pick_reset"] = True
+                st.rerun()
+        else:
+            st.caption("This run used all rows of its dataset. Tip for a demo: start a new run with "
+                       "'Training data share' 25 % and add data step by step.")
+    with b:
+        up = st.file_uploader("…or upload NEW labeled rows (same columns incl. the target)", type=["csv"],
+                              key=f"up_{run_dir.name}")
+        if up is not None and st.button("➕ Append & retrain", key=f"go_up_{run_dir.name}"):
+            base = pd.read_csv(cfg["train"] if Path(cfg["train"]).is_absolute() else REPO / cfg["train"], dtype=str,
+                               keep_default_na=True)
+            new = pd.read_csv(up, dtype=str, keep_default_na=True)
+            missing = [c for c in base.columns if c not in new.columns]
+            if missing:
+                st.error(f"The new file is missing {len(missing)} column(s): {missing[:10]}")
+                return
+            comb = pd.concat([base, new[base.columns]], ignore_index=True)
+            d = UPLOADS / ("cont-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
+            d.mkdir(parents=True, exist_ok=True)
+            comb.to_csv(d / "train.csv", index=False)
+            st.session_state["pending"] = {**base_job, "spec": {"train": d / "train.csv", "test": test, "target": target},
+                                           "lineage": {"source_train": str(d / "train.csv"), "fraction": 1.0,
+                                                       "parent": run_dir.name, "step": int(lin.get("step", 0)) + 1,
+                                                       "how": f"appended {len(new):,} uploaded rows"}}
+            st.session_state["pick_reset"] = True
+            st.rerun()
+
+
+def render_comparison(old: Path, new: Path) -> None:
+    mo, mn = read_json(old / "metrics.json"), read_json(new / "metrics.json")
+    if not mo or not mn:
+        return
+    lin = read_json(new / "ui_lineage.json") or {}
+    ho_o, ho_n = holdout_score(old), holdout_score(new)
+    dt = lambda m: {b["name"]: b["macro_f1"] for b in m["baselines"]}["decision_tree_d20"]  # noqa: E731
+    rows = [("Training rows", mo["data"]["n_rows"], mn["data"]["n_rows"]),
+            ("Strict CV macro-F1", mo["cv"]["macro_f1"], mn["cv"]["macro_f1"]),
+            ("DecisionTree, same folds", dt(mo), dt(mn))]
+    if ho_o and ho_n:
+        rows.append(("Hold-out macro-F1 (true labels, same test rows)", ho_o["macro_f1"], ho_n["macro_f1"]))
+    df = pd.DataFrame([{"metric": k, "before": v0, "after": v1,
+                        "change": (f"{v1 - v0:+,}" if isinstance(v0, int) else f"{v1 - v0:+.3f}")} for k, v0, v1 in rows])
+    st.markdown(f"#### Before → after continued learning ({lin.get('how', '')})")
+    st.dataframe(df, hide_index=True, use_container_width=True)
+    key = rows[-1]
+    if key[2] > key[1]:
+        st.success(f"More labeled data → better model: {key[0]} {key[1]:.3f} → **{key[2]:.3f}**.")
+    else:
+        st.info(f"{key[0]}: {key[1]:.3f} → {key[2]:.3f}. With few extra rows the change can be within noise.")
+
+
+# --------------------------------------------------------------------------- page
+if st.session_state.pop("pick_reset", False):
+    st.session_state["pick"] = "—"
+st.markdown("## ⚙️ Agentic AutoML")
+st.caption("Any tabular CSV → profiled, honestly validated, packaged and tested classifier. "
+           "Python does the maths; two small LLM agents make the judgement calls on a statistics-only profile.")
+
+with st.sidebar:
+    st.markdown("### New run")
+    dsets = datasets()
+    choice = st.selectbox("Dataset", list(dsets) + ["Upload your own CSV …"])
+    up_train = up_test = None
+    if choice.startswith("Upload"):
+        up_train = st.file_uploader("Training CSV (with label column)", type=["csv"])
+        up_test = st.file_uploader("Test CSV (optional, without label)", type=["csv"])
+    target = st.text_input("Target column", value="", placeholder="auto-detect")
+    share = st.select_slider("Training data share", options=["10%", "25%", "50%", "75%", "100%"], value="100%",
+                             help="Start with part of the training rows, then use 'Continue learning' to add more.")
+    mode = st.radio("Agents", list(LLM_MODES), index=1 if key_present("anthropic") else 0)
+    prov = LLM_MODES[mode][-1]
+    if prov in ("anthropic", "openrouter") and not key_present(prov):
+        st.warning("No API key found in `.env` — the run will fall back to the deterministic rules.")
+    cpus = os.cpu_count() or 2
+    n_jobs = st.slider("CPU cores", 1, cpus, max(1, min(cpus - 2, 6)))
+    budget = st.select_slider("Time budget (s)", options=[45, 60, 120, 300, 600, 900], value=120)
+    go = st.button("▶ Run pipeline", type="primary", use_container_width=True)
     st.markdown("---")
-    render_results(run_dir)
-elif pick != "—":
-    st.markdown(f"##### Run `{pick}`")
-    events = read_jsonl(labels[pick] / "log.jsonl")
-    st.markdown(stage_cards(stage_state(events, True)), unsafe_allow_html=True)
-    st.markdown("---")
-    render_results(labels[pick])
-elif st.session_state.get("current_run"):
-    rd = Path(st.session_state["current_run"])
+    st.markdown("### Previous runs")
+    past = sorted([p for p in RUNS.glob("*") if (p / "run_summary.json").is_file()],
+                  key=lambda p: p.stat().st_mtime, reverse=True)[:40]
+    labels = {f"{p.name}": p for p in past}
+    pick = st.selectbox("Open a finished run", ["—"] + list(labels), key="pick")
+
+
+def show_run(rd: Path) -> None:
     st.markdown(f"##### Run `{rd.name}`")
     st.markdown(stage_cards(stage_state(read_jsonl(rd / "log.jsonl"), True)), unsafe_allow_html=True)
+    lin = read_json(rd / "ui_lineage.json") or {}
+    if lin.get("parent") and (RUNS / lin["parent"]).is_dir():
+        render_comparison(RUNS / lin["parent"], rd)
     st.markdown("---")
     render_results(rd)
+
+
+if st.session_state.get("pending"):
+    job = st.session_state.pop("pending")
+    st.markdown("### 🔁 Continue learning")
+    rd = launch_run(job["spec"], job["mode_args"], job["n_jobs"], job["budget"], job["lineage"])
+    if (RUNS / job["lineage"]["parent"]).is_dir():
+        render_comparison(RUNS / job["lineage"]["parent"], rd)
+    st.markdown("---")
+    render_results(rd)
+elif go:
+    if choice.startswith("Upload"):
+        if not up_train:
+            st.error("Please upload a training CSV.")
+            st.stop()
+        d = UPLOADS / datetime.now().strftime("%Y%m%d-%H%M%S")
+        d.mkdir(parents=True, exist_ok=True)
+        (d / up_train.name).write_bytes(up_train.getvalue())
+        spec = {"train": d / up_train.name, "test": None, "target": None}
+        if up_test:
+            (d / up_test.name).write_bytes(up_test.getvalue())
+            spec["test"] = d / up_test.name
+    else:
+        with st.spinner("Preparing dataset …"):
+            spec = resolve(dsets[choice])
+    frac = int(share.rstrip("%")) / 100
+    full = Path(spec["train"])
+    spec = {**spec, "train": subset_csv(full, frac), "target": target.strip() or spec.get("target")}
+    rd = launch_run(spec, LLM_MODES[mode], n_jobs, budget, {"source_train": str(full), "fraction": frac, "step": 0})
+    st.markdown("---")
+    render_results(rd)
+elif pick != "—":
+    show_run(labels[pick])
+elif st.session_state.get("current_run"):
+    show_run(Path(st.session_state["current_run"]))
 else:
     st.info("Choose a dataset on the left and press **Run pipeline** — or open a finished run.")
     c = st.columns(3)
@@ -428,4 +550,5 @@ else:
     c[1].markdown("**2 · Agents decide**  \nA strategist and a reviewer (Claude) judge column meaning and results "
                   "from a statistics-only table. Without a key, rules take over.")
     c[2].markdown("**3 · Train, test, ship**  \nHonest CV against baselines on identical folds, then a "
-                  "self-contained project with 18 passing tests and a submission file.")
+                  "self-contained project with 18 passing tests, a submission file — and continued learning "
+                  "when new labeled data arrives.")

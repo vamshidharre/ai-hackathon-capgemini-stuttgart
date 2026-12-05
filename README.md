@@ -77,6 +77,9 @@ choose the agents (rules / Claude / OpenRouter / offline mock), cores and budget
 the exact CLI command, the stages live, every model score as it arrives, the agents' decisions with their rationale,
 cost, the data profile, the generated project (download `submission.csv`) and a batch-prediction speed test.
 Finished runs can be re-opened from the sidebar (backup if a live run is not possible).
+**Continue learning:** start with a 'Training data share' of e.g. 25 %, then press *Add data & retrain* (or upload new
+labeled rows): the model is retrained on old + new rows and a before/after table compares both runs on the same test
+rows (demo dataset: hold-out macro-F1 0.834 at 25 % → 0.910 at 50 %).
 
 ### Run on the case data
 
