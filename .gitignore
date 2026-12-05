@@ -20,6 +20,7 @@ output_model_project/
 *.joblib
 *.pkl
 mlruns/
+catboost_info/
 
 # IDE & OS
 .vscode/

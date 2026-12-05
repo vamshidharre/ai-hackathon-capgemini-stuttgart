@@ -47,7 +47,7 @@
     <div class="box">4 Packager<br><span class="small">ships it</span></div>
   </div>
   <p style="margin-top:1em">Agents decide what the data means. Python does the math.</p>
-  <p>If an agent fails, a safe rule takes over. No data ever leaves the computer.</p>
+  <p>If an agent fails, a safe rule takes over. No data rows ever leave the computer.</p>
 </section>
 
 <!-- ===== SLIDE 4: DEMO ===== -->
@@ -66,15 +66,15 @@
     <tr><th>Model</th><th>Score (macro-F1)</th></tr>
     <tr><td>Guessing the most common contact</td><td>0.05</td></tr>
     <tr><td>Official baseline</td><td>0.91</td></tr>
-    <tr><td><b>Our four agents</b></td><td><b>0.96</b></td></tr>
+    <tr><td><b>Our four agents</b></td><td><b>0.965</b></td></tr>
   </table>
-  <p style="margin-top:1em">AI cost per run: about $0.0016 · Run time: [TBD]</p>
+  <p style="margin-top:1em">AI cost per run: about $0.0017 · Run time: about 3.5 minutes</p>
 </section>
 
 <!-- ===== SLIDE 6: BROKEN MODEL STORY ===== -->
 <section>
   <h2>Why agents, not a script?</h2>
-  <p>A default model setting scores <b>0.13</b>: it ignores the small contacts.</p>
+  <p>A default model setting scores under <b>0.25</b>: it ignores the small contacts.</p>
   <p>Our Evaluator blocks it and fixes it: <b>0.97</b>.</p>
   <p>On a test file with a hidden trap column, the Profiler removed it on its own:<br>
      <i>"a downstream action taken after return"</i>.</p>
@@ -85,9 +85,9 @@
   <h2>Works on any table</h2>
   <table>
     <tr><th>Dataset</th><th>Ours</th><th>Baseline</th></tr>
-    <tr><td>Retail case (16 contacts)</td><td>0.96</td><td>0.91</td></tr>
+    <tr><td>Retail case (16 contacts)</td><td>0.965</td><td>0.91</td></tr>
     <tr><td>Adult income (public)</td><td>0.80</td><td>0.76</td></tr>
-    <tr><td>Car evaluation (public)</td><td>0.97</td><td>0.95</td></tr>
+    <tr><td>Car evaluation (public)</td><td>0.98</td><td>0.95</td></tr>
   </table>
   <p style="margin-top:1em">Same command. No code changes.</p>
 </section>

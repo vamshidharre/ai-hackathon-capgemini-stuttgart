@@ -8,7 +8,7 @@
 
 ## 1. The story in one breath (learn this by heart)
 
-> Retail teams route every product to one of 16 buying contacts, and the old rule engine broke. We built a team of four AI agents that turns any table into a tested, ready-to-run model, on its own. One agent reads the data, one picks the model, one checks the model isn't broken, one packages it. On the real data we score 0.96, against 0.91 for the official baseline, for about a sixth of a cent of AI cost per run, and no data ever leaves the computer.
+> Retail teams route every product to one of 16 buying contacts, and the old rule engine broke. We built a team of four AI agents that turns any table into a tested, ready-to-run model, on its own. One agent reads the data, one picks the model, one checks the model isn't broken, one packages it. On the real data we score 0.965, against 0.91 for the official baseline, for under a fifth of a cent of AI cost per run, and no data rows ever leave the computer.
 
 ---
 
@@ -22,7 +22,7 @@ The ready deck has 8 slides: title, problem, our answer, demo, results, why agen
 | 2 | **Our answer: four agents** | 0:40 – 1:40 | Diagram: data → Profiler → Modeler → Evaluator → Packager → ready project. "Agents decide meaning, Python does the math. If an agent fails, a safe rule takes over." |
 | 3 | **Demo** | 1:40 – 3:40 | Live run or the backup video (Vamshi records it at 5:30). Point at: (a) the Profiler explaining which columns it dropped and why, (b) the Evaluator catching a broken model and fixing it, (c) the tests passing. |
 | 4 | **Results** | 3:40 – 4:40 | The score table and the cost table below. |
-| 5 | **Why agents, not a script?** | 4:40 – 5:20 | "The winning model is one setting away from 0.13. Our Evaluator catches that, our Profiler catches leaked columns, and every decision comes with a reason." |
+| 5 | **Why agents, not a script?** | 4:40 – 5:20 | "The winning model is one setting away from under 0.25. Our Evaluator catches that, our Profiler catches leaked columns, and every decision comes with a reason." |
 | 6 | **Next steps** | 5:20 – 6:00 | Read straight from a database table, warnings when new suppliers or waves appear, run on demand from the AI tool the team already uses. |
 
 Keep each slide to **one idea, one big number or one diagram, and at most 3 short lines**. You talk; the slide supports.
@@ -38,35 +38,35 @@ Scores are "macro-F1": the average score across all 16 contacts, so small contac
 | :--- | :--- |
 | Guessing the most common contact | 0.05 |
 | Official baseline (decision tree) | 0.91 |
-| **Our four agents** | **0.96** |
+| **Our four agents** | **0.965** |
 
 **The "broken model" demo**
 | Step | Score |
 | :--- | :--- |
-| Model with a default setting | 0.13 (ignores the small contacts) |
+| Model with a default setting | under 0.25 (ignores the small contacts) |
 | Evaluator blocks it, switches on "class weights" | |
 | Fixed model | 0.97 |
 
 **Cost of one full run**
 | Item | Value |
 | :--- | :--- |
-| AI (LLM) cost | about $0.0016 (a sixth of a cent) |
+| AI (LLM) cost | about $0.0017 (under a fifth of a cent) |
 | AI tokens | about 10,700 |
-| Run time | about 1.5 to 3.5 minutes (final number comes later today) |
+| Run time | about 3.5 minutes for a full run; the demo takes about 40 seconds |
 
 **Works on other data too (same command, no code changes)**
 | Dataset | Ours | Official-style baseline |
 | :--- | :--- | :--- |
-| Retail case (16 contacts) | 0.96 | 0.91 |
+| Retail case (16 contacts) | 0.965 | 0.91 |
 | Adult income (public, 2 classes) | 0.80 | 0.76 |
-| Car evaluation (public, 4 classes) | 0.97 | 0.95 |
+| Car evaluation (public, 4 classes) | 0.98 | 0.95 |
 | Our own "nasty" test file with a hidden trap column | 0.40 | 0.37 |
 
 On the nasty file the Profiler found the trap column on its own and removed it, saying it was "a downstream action taken after return". That's a great line for slide 5.
 
 **Honesty slide line (judges like this):** "If you test the official baseline the easy way, it looks like 0.95. Tested properly, it's 0.91. We report the proper numbers."
 
-Numbers marked "comes later" will be updated by Vamshi after the final run (about 5 PM). Leave a placeholder like `[TBD]` until then.
+All numbers above are final (updated after the final run; details in `docs/results_for_pitch.md`).
 
 ---
 
