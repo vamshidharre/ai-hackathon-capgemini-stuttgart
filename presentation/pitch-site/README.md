@@ -1,0 +1,30 @@
+# Agentic AutoML · Pitch-Deck (Deutsch)
+
+Folien für den AI Hackathon × Capgemini (START Stuttgart), Case 3 „Agentic AutoML“, Team MECB.
+Reines HTML, CSS und JavaScript: kein Build-Schritt, kein Internet nötig.
+
+Projektcode: https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart
+
+## Präsentieren
+
+`index.html` in Chrome oder Edge öffnen, direkt von der Festplatte: kein Internet und kein Server nötig.
+
+| Taste | Aktion |
+| --- | --- |
+| → / Leertaste / Bild ab / Klick rechts | Nächste Folie |
+| ← / Bild auf / Klick links | Vorherige Folie |
+| Wischen links / rechts | Weiter / zurück (Handy) |
+| F | Vollbild |
+| S | Sprechernotizen im zweiten Fenster (Notizen, Zeitbudget, Timer) |
+| P | Demo-Video abspielen / pausieren (Folie 4) |
+| Pos1 / Ende | Erste / letzte Folie |
+
+Sprechernotizen: Pop-ups für die Seite erlauben, falls sich das Notizfenster nicht öffnet.
+
+## Demo-Video
+
+Die Backup-Aufnahme als `demo.mp4` neben `index.html` legen. Solange sie fehlt, spielt Folie 4 das Log eines echten Demo-Laufs ab.
+
+## PDF-Backup
+
+Chrome → Strg+P → Als PDF speichern: jede Folie auf einer eigenen Seite.
