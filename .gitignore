@@ -26,6 +26,8 @@ mlruns/
 .DS_Store
 Thumbs.db
 
-# Case data & outputs (keep local)
+# Case data & outputs (keep local; /data also covers a symlink)
+/data
 data/
 output/
+!.env.example

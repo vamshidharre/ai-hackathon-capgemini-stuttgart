@@ -1,0 +1,9 @@
+# Exact versions of the environment that trained model.joblib (python 3.13.18).
+# Pickled sklearn/lightgbm models are only guaranteed to load with these versions.
+joblib==1.6.0
+lightgbm==4.7.0
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.9.1
+scipy==1.18.1
+pytest>=8

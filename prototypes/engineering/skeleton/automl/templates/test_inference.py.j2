@@ -1,0 +1,65 @@
+"""Generated inference tests (schema, robustness, determinism, latency)."""
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import sys
+HERE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HERE))
+import predict  # noqa: E402
+
+LABELS = {{ result.oof_metrics.per_class.keys() | list | py }}
+
+
+@pytest.fixture(scope="module")
+def model():
+    return predict.load_model()
+
+
+@pytest.fixture(scope="module")
+def sample():
+    return pd.read_csv(HERE / "sample_input.csv")
+
+
+def test_output_schema(model, sample):
+    out = predict.predict_df(sample, model)
+    assert len(out) == len(sample)
+    assert list(out.columns)[1] == predict.TARGET
+    assert set(out[predict.TARGET].astype(str)) <= set(LABELS)
+
+
+def test_deterministic(model, sample):
+    a = predict.predict_df(sample, model)[predict.TARGET].tolist()
+    b = predict.predict_df(sample, model)[predict.TARGET].tolist()
+    assert a == b
+
+
+def test_missing_column_and_nans(model, sample):
+    s = sample.copy()
+    s = s.drop(columns=[s.columns[-1]])
+    s.iloc[0] = np.nan
+    out = predict.predict_df(s, model)
+    assert len(out) == len(sample)
+
+
+def test_unseen_categories(model, sample):
+    s = sample.copy()
+    for c in s.columns:
+        if not pd.api.types.is_numeric_dtype(s[c]) and c != predict.ID_COL:
+            s[c] = "__UNSEEN__"
+    assert len(predict.predict_df(s, model)) == len(s)
+
+
+def test_shuffled_columns(model, sample):
+    a = predict.predict_df(sample, model)[predict.TARGET].tolist()
+    b = predict.predict_df(sample[sample.columns[::-1]], model)[predict.TARGET].tolist()
+    assert a == b
+
+
+def test_latency(model, sample):
+    t = time.perf_counter()
+    predict.predict_df(sample, model)
+    assert (time.perf_counter() - t) / len(sample) < 0.05  # < 50 ms per row incl. overhead

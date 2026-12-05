@@ -1,0 +1,39 @@
+# Model card — {{ project_name }}
+
+## 1. Summary
+- **Task:** {{ task_type }} classification of `{{ target }}` ({{ classes|length }} classes)
+- **Model:** {{ model_summary }}
+- **Primary metric (CV, {{ cv.scheme }}):** macro-F1 = **{{ "%.4f"|format(cv.macro_f1) }}**, balanced accuracy = {{ "%.4f"|format(cv.balanced_accuracy) }}, weighted-F1 = {{ "%.4f"|format(cv.weighted_f1) }}, accuracy = {{ "%.4f"|format(cv.accuracy) }}
+- **Baselines (same CV):** {% for b in baselines %}{{ b.name }} macro-F1 {{ "%.4f"|format(b.macro_f1) }}{% if not loop.last %} · {% endif %}{% endfor %}
+- **Run:** `{{ run_id }}`, {{ created_utc }}, wall-clock {{ "%.0f"|format(runtime.total_s) }} s, LLM calls {{ llm.calls }} ({{ llm.tokens_in + llm.tokens_out }} tokens, ${{ "%.4f"|format(llm.cost_usd) }}{% if llm.fallback_used %}, deterministic fallback used{% endif %})
+
+## 2. Training data
+- {{ data.n_rows }} rows × {{ data.n_columns }} columns; {{ data.n_duplicate_rows }} duplicate feature rows
+- Class distribution (smallest → largest): {% for c, n in data.class_counts|dictsort(by="value") %}`{{ c }}` {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}
+
+## 3. Features
+| Column | Kind | Decision |
+|---|---|---|
+{% for c, kind in input_schema.items() %}| `{{ c }}` | {{ kind }} | used |
+{% endfor %}{% for c, why in dropped.items() %}| `{{ c }}` | – | **dropped** ({{ why }}) |
+{% endfor %}
+Engineered: {{ n_engineered }} model inputs (date parts, pairwise date differences, missing-value flags, categorical code + frequency).
+
+## 4. Results per class (out-of-fold)
+| Class | Precision | Recall | F1 | Support |
+|---|---|---|---|---|
+{% for c, s in per_class.items() %}| `{{ c }}` | {{ "%.3f"|format(s.precision) }} | {{ "%.3f"|format(s.recall) }} | {{ "%.3f"|format(s.f1) }} | {{ s.support }} |
+{% endfor %}
+{% if fpr %}False-positive rate per class: {% for c, v in fpr.items() %}`{{ c }}` {{ "%.4f"|format(v) }}{% if not loop.last %}, {% endif %}{% endfor %}
+{% endif %}
+## 5. Agent decisions
+{% for d in decisions %}- **{{ d.agent }}:** {{ d.decision }} — {{ d.reason }}
+{% endfor %}
+## 6. Intended use & limitations
+- Intended for batch scoring of records with the same schema and data-generating process as the training data.
+- Classes with < 50 training rows have unstable per-class metrics (see support column).
+- CV is duplicate-aware ({{ cv.scheme }}); performance on a shifted population is not guaranteed.
+{% for l in limitations %}- {{ l }}
+{% endfor %}
+## 7. Reproducibility
+Python {{ python_version }}; {% for p, v in versions.items() %}{{ p }} {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}. Seed {{ seed }}. `model.joblib` sha256 `{{ model_sha256 }}`.
