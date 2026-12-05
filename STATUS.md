@@ -5,6 +5,13 @@
 Event: AI Hackathon × Capgemini, START Stuttgart. Case 3 "Agentic AutoML" (case partner Marc Pfitzenmaier).
 **Deadlines:** feature freeze 17:30 · deck done 18:15 · submit by 19:45 (hard 20:00) · pitch 20:10, 6 min.
 
+## State at 18:55 (final push, cloud session; pipeline code unchanged)
+- **New optional predictions file:** `submissions/predictions_ensemble3.csv`, made outside the pipeline by `experiments/final_push/ensemble3.py` (HistGB + HistGB with a target-encoded `distributor_id` + `listing_effective_date` key + XGBoost).
+- **Score on grouped folds:** 0.9699 vs 0.9647 for the pipeline blend on the pipeline's folds, 0.9658 vs 0.9617 on a second fold set; 4/5 folds won on each. Differs from `predictions_final.csv` on 41 of 15,944 rows.
+- **Which file to submit is a team decision:** `predictions_ensemble3.csv` has the higher validated score but did not come out of the agent pipeline; `predictions_final.csv` did (live agents). Say which one was submitted, honestly, in the pitch.
+- Also checked: exact-duplicate override (no gain, the model already matches all 2,876 duplicate test rows), wave + date lookup (0.86). Full write-up: `docs/experiments_toward_097.md`, "Final push".
+- Fresh clone in the cloud container: 14/14 tests pass in 12 s. The `freeze-candidate` tag is on GitHub now.
+
 ## Who does what
 - **Vamshi:** only builder; owns git. Teammates are non-technical: pitch deck only (see `PRESENTATION_GUIDE.md`, `presentation/deck.html`). They never touch git or code.
 - **Claude (this assistant):** reviews Codex's runs against the actual logs, writes the next Codex prompt, runs quick experiments in the scratchpad, commits docs.

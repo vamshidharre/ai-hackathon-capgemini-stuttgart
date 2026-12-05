@@ -141,3 +141,40 @@ python experiments/toward_097/trees_run.py 800 runs/trees_800
 python experiments/toward_097/xgb_blend_check.py . <folder with xgboost installed>
 ```
 `runs/` is not committed; the mix and scaling tests need a run folder that has `oof_predictions.csv`.
+
+## Final push (18:20-18:55, cloud container with 4 cores, nothing changed in the pipeline)
+
+Script: `experiments/final_push/ensemble3.py` (needs `pip install xgboost`; tested with 3.4.1). Same fast prep and same grouped folds as above, plus a second, independent fold set (StratifiedGroupKFold seed 1) to guard against picking a lucky combination.
+
+**What the errors are.** With HistGB, 231 of 64,053 out-of-fold rows are wrong. Most rare-class misses are one-of-a-kind rows: the only row of that contact in its wave + distributor group. One pattern is learnable: the same SKU (same `distributor_id` + `listing_effective_date`) keeps its contact across waves, but the models lean on the wave and miss it.
+
+**New member.** HistGB plus a multiclass target encoding of the key `distributor_id` + `listing_effective_date` (16 columns, sklearn `TargetEncoder`, cross-fitted inside each training set so no validation label is used).
+
+| Model | Folds seed 0 (pipeline folds) | Folds seed 1 | Folds won vs current blend |
+| :--- | :--- | :--- | :--- |
+| LightGBM + HistGB (current blend) | 0.9647 ± 0.015 | 0.9617 ± 0.010 | — |
+| HistGB alone | 0.9646 | 0.9600 | 3/5, 1/5 |
+| HistGB + SKU encoding alone | 0.9655 | 0.9644 | 2/5, 4/5 |
+| HistGB + XGBoost | 0.9669 | 0.9630 | 4/5, 2/5 |
+| **HistGB + HistGB-SKU + XGBoost ("ensemble3")** | **0.9699 ± 0.013** | **0.9658 ± 0.007** | **4/5, 4/5** |
+
+- ensemble3 is the best of the 15 member combinations on both fold sets: +0.0046 on average, 8 of 10 folds won. Balanced accuracy 0.9677 / 0.9639 (blend: 0.9615 / 0.9614).
+- The gain is in the small classes (CONTACT_03 F1 0.81 → 0.85, CONTACT_08 0.90 → 0.92, CONTACT_12 0.97 → 0.98 on the pipeline folds). The number of wrong rows stays the same (218 vs 211; 211 vs 214).
+- It is still below the chance movement of the real test score (about ± 0.01), so call it "about 0.97 on our folds", not a proven gain.
+- Fit time on 4 cores: 5-fold CV of the three members 244 s; fit on all rows + test predictions 57 s.
+
+**Checked and rejected**
+- Exact-duplicate override (18% of test rows have the same feature values as a train row): the submitted predictions already equal the train label on all 2,876 such rows. Nothing to gain.
+- Lookup by wave + listing date alone (99% pure in-sample): 0.86 out of fold. Far worse than the trees.
+- XGBoost alone: 0.9384 / 0.9304. Only useful as a blend member.
+
+**Predictions.** `submissions/predictions_ensemble3.csv`: 15,944 rows, official loader passes, row order equals `test_features.csv`. It differs from `predictions_final.csv` on 41 rows (0.26%).
+
+**Not in the pipeline.** The SKU key is specific to this dataset and XGBoost is a new dependency. To adopt it properly: let the Profiler propose entity keys, add the encoder to `build_hgb`, add `xgboost` to `requirements.txt` and the packaged project, then rerun Adult, Car and the gauntlet.
+
+```bash
+pip install xgboost
+python experiments/final_push/ensemble3.py cv 0
+python experiments/final_push/ensemble3.py cv 1
+python experiments/final_push/ensemble3.py predict submissions/predictions_ensemble3.csv
+```
