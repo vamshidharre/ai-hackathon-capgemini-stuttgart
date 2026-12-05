@@ -1,58 +1,47 @@
-# Retail Replenishment Contact Routing — Hackathon Dataset Package
+# Local AutoML for tabular classification
 
-This package contains an artificially generated tabular dataset designed to reflect realistic enterprise retail supply-chain data, together with the business brief, data dictionary, and CPU-friendly evaluation baseline for the **Retail Replenishment Contact Routing** multi-class classification challenge.
+Train a binary or multiclass classifier from a CSV.
+The Profiler, Modeler, Evaluator, and Packager work from summaries and an optional data dictionary.
+Python keeps the training rows local and groups duplicates together during validation.
+The default model averages balanced LightGBM and HistGB probabilities.
+Each run can produce a standalone prediction project with a model card and inference tests.
 
-## Package Contents
+## Setup
 
-The directory layout below shows all files provided to hackathon teams.
+From PowerShell with Python 3.14 available:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Set `OPENROUTER_API_KEY` in `.env` for live agents. Use `--no-llm` for deterministic fallbacks. Place the organizer CSVs in the local `data` folder, or supply your own CSV and target column. The setup also works with absolute file paths.
+
+## Run and demo
+
+```powershell
+python -m orchestrator.main --data data/train.csv --target contact --test data/test_features.csv --docs docs/data_dictionary.md --mode full
+python -m orchestrator.main --data data/train.csv --target contact --test data/test_features.csv --docs docs/data_dictionary.md --mode demo --force-model lgbm_default
+```
+
+The demo shows the quality gate rejecting unweighted LightGBM and checking the recovery after class weighting. The test CSV and data dictionary are optional.
+
+## OpenCode
+
+Start OpenCode from this repository and run:
 
 ```text
-student-package/
-├── README.md                  # This quickstart guide
-├── data/
-│   ├── train.csv              # 64,053 labeled training records (37 features + contact)
-│   └── test_features.csv      # 15,944 held-out test records (row_id + 37 features, no labels)
-├── docs/
-│   ├── problem_brief.md       # Business context, prediction target, and evaluation rules
-│   └── data_dictionary.md     # Schema, types, nullability, and descriptions for every column
-└── baseline/
-    ├── evaluate.py            # Official CLI scoring script (Macro-F1, Balanced Accuracy, Weighted-F1)
-    └── baseline_model.py      # Reference CPU baseline (Dummy + Decision Tree) and sample submission generator
+/automl data/train.csv contact --test data/test_features.csv --docs docs/data_dictionary.md --mode full
 ```
 
-## Quickstart
+The command runs the same CLI and summarizes the run log and metrics. It accepts `--mode demo` for a single grouped fold.
 
-Follow the steps below to verify your Python environment and run the reference baseline.
+## Outputs
 
-1. Install the minimal Python dependencies (or use your own open-source ML stack such as `scikit-learn`, `lightgbm`, `xgboost`, `catboost`, `optuna`, or `mlflow`):
+- `output_model_project/` contains the model, feature plan, metrics, model card, and inference tests.
+- `output_model_project/predictions.csv` is written when `--test` is supplied.
+- `runs/<run_id>/` contains the run log and out-of-fold predictions. The CLI prints the run log path.
 
-```bash
-pip install pandas scikit-learn
-```
-
-2. Run the reference baseline script to evaluate a trivial majority-class model and a default `DecisionTreeClassifier` on an internal validation split, and to generate a sample submission file `baseline_predictions.csv`:
-
-```bash
-python baseline/baseline_model.py
-```
-
-3. Validate a prediction file format and compute metrics on any local validation ground-truth CSV using `evaluate.py`:
-
-```bash
-python baseline/evaluate.py --y-true path/to/val_labels.csv --y-pred path/to/val_predictions.csv
-```
-
-## Prediction File Format
-
-Your final predictions for [test_features.csv](./data/test_features.csv) must be a UTF-8 CSV with exactly `15,944` rows matching every `row_id` in `test_features.csv` and two columns:
-
-```csv
-row_id,contact
-TE_000001,CONTACT_09
-TE_000002,CONTACT_13
-```
-
-## Further Reading
-
-- Read [problem_brief.md](./docs/problem_brief.md) for the full business context, class imbalance profile, and scoring criteria.
-- Read [data_dictionary.md](./docs/data_dictionary.md) for detailed descriptions of all 37 input features and the `contact` target.
+[Pitch results](docs/results_for_pitch.md) · [Solo timing runs](docs/solo_timings.md) · [Organizer README](docs/organizer_README.md)
