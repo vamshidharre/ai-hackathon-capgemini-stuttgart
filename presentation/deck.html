@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agentic AutoML · Case 3</title>
+<style>
+  body { margin: 0; font-family: Arial, sans-serif; background: #0f1b2d; color: #ffffff; }
+  section { display: none; height: 100vh; box-sizing: border-box; padding: 8vh 10vw; }
+  section.active { display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-size: 3.2em; margin: 0 0 0.4em; }
+  h2 { font-size: 2.2em; margin: 0 0 0.6em; color: #5bc0eb; }
+  p, li { font-size: 1.6em; line-height: 1.5; margin: 0.2em 0; }
+  .big { font-size: 5em; font-weight: bold; color: #5bc0eb; }
+  .small { font-size: 1.1em; opacity: 0.7; }
+  table { font-size: 1.5em; border-collapse: collapse; margin-top: 0.4em; }
+  td, th { padding: 0.4em 1em; border-bottom: 1px solid #33445a; text-align: left; }
+  .flow { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; font-size: 1.4em; }
+  .box { border: 2px solid #5bc0eb; border-radius: 10px; padding: 0.6em 1em; text-align: center; }
+  .footer { position: fixed; bottom: 2vh; right: 3vw; opacity: 0.5; font-size: 1em; }
+</style>
+</head>
+<body>
+
+<!-- ===== SLIDE 1: TITLE ===== -->
+<section class="active">
+  <h1>Agentic AutoML</h1>
+  <p>Four AI agents that turn any table into a tested, ready-to-run model.</p>
+  <p class="small">Capgemini Case 3 · TEAM NAME HERE</p>
+</section>
+
+<!-- ===== SLIDE 2: PROBLEM ===== -->
+<section>
+  <h2>The problem</h2>
+  <p>Every product must go to one of 16 buying contacts.</p>
+  <p>The old rule engine broke and nobody can maintain it.</p>
+  <p>Building a model for each new table still needs a data scientist.</p>
+</section>
+
+<!-- ===== SLIDE 3: OUR ANSWER ===== -->
+<section>
+  <h2>Our answer: four agents</h2>
+  <div class="flow">
+    <div class="box">Data</div> &rarr;
+    <div class="box">1 Profiler<br><span class="small">reads the data</span></div> &rarr;
+    <div class="box">2 Modeler<br><span class="small">picks the model</span></div> &rarr;
+    <div class="box">3 Evaluator<br><span class="small">checks it</span></div> &rarr;
+    <div class="box">4 Packager<br><span class="small">ships it</span></div>
+  </div>
+  <p style="margin-top:1em">Agents decide what the data means. Python does the math.</p>
+  <p>If an agent fails, a safe rule takes over. No data ever leaves the computer.</p>
+</section>
+
+<!-- ===== SLIDE 4: DEMO ===== -->
+<section>
+  <h2>Demo</h2>
+  <p>1. The Profiler explains which columns it removed, and why.</p>
+  <p>2. The Evaluator catches a broken model and fixes it.</p>
+  <p>3. The finished project passes its own tests.</p>
+  <p class="small">(Live demo or backup video here)</p>
+</section>
+
+<!-- ===== SLIDE 5: RESULTS ===== -->
+<section>
+  <h2>Results</h2>
+  <table>
+    <tr><th>Model</th><th>Score (macro-F1)</th></tr>
+    <tr><td>Guessing the most common contact</td><td>0.05</td></tr>
+    <tr><td>Official baseline</td><td>0.91</td></tr>
+    <tr><td><b>Our four agents</b></td><td><b>0.96</b></td></tr>
+  </table>
+  <p style="margin-top:1em">AI cost per run: about $0.0016 · Run time: [TBD]</p>
+</section>
+
+<!-- ===== SLIDE 6: BROKEN MODEL STORY ===== -->
+<section>
+  <h2>Why agents, not a script?</h2>
+  <p>A default model setting scores <b>0.13</b>: it ignores the small contacts.</p>
+  <p>Our Evaluator blocks it and fixes it: <b>0.97</b>.</p>
+  <p>On a test file with a hidden trap column, the Profiler removed it on its own:<br>
+     <i>"a downstream action taken after return"</i>.</p>
+</section>
+
+<!-- ===== SLIDE 7: WORKS ON OTHER DATA ===== -->
+<section>
+  <h2>Works on any table</h2>
+  <table>
+    <tr><th>Dataset</th><th>Ours</th><th>Baseline</th></tr>
+    <tr><td>Retail case (16 contacts)</td><td>0.96</td><td>0.91</td></tr>
+    <tr><td>Adult income (public)</td><td>0.80</td><td>0.76</td></tr>
+    <tr><td>Car evaluation (public)</td><td>0.97</td><td>0.95</td></tr>
+  </table>
+  <p style="margin-top:1em">Same command. No code changes.</p>
+</section>
+
+<!-- ===== SLIDE 8: NEXT STEPS ===== -->
+<section>
+  <h2>Next steps</h2>
+  <p>Read straight from a company database table.</p>
+  <p>Warn when new suppliers or waves appear.</p>
+  <p>Run on demand from the AI tool the team already uses.</p>
+  <p class="big" style="margin-top:0.5em">Thank you</p>
+</section>
+
+<div class="footer">Use the arrow keys &larr; &rarr;</div>
+
+<script>
+  const slides = document.querySelectorAll("section");
+  let i = 0;
+  function show(n) {
+    slides[i].classList.remove("active");
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides[i].classList.add("active");
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === " ") show(i + 1);
+    if (e.key === "ArrowLeft") show(i - 1);
+  });
+</script>
+</body>
+</html>

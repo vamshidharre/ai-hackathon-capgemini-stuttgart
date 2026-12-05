@@ -2,7 +2,7 @@
 
 **Pitch:** 8:10 PM, 6 minutes, 10% of the score. **Slides due:** 6:15 PM (dry runs start then).
 **Format:** HTML pages that open in any browser. No PowerPoint, no install, nothing to break on the day.
-**You do not need git or Python.** Work in the `presentation/` folder (or anywhere), then send the folder to Vamshi. He adds it to the repo.
+**You do not need git or Python.** The slides are already built in `presentation/deck.html` (8 slides). You only change words in Notepad. Section 4 shows exactly how, step by step. When done, send the file back to Vamshi.
 
 ---
 
@@ -12,7 +12,9 @@
 
 ---
 
-## 2. The slides (6 minutes)
+## 2. What each slide is for (6 minutes)
+
+The ready deck has 8 slides: title, problem, our answer, demo, results, why agents, works on any table, next steps. The table below is the timing to aim for when you speak.
 
 | # | Slide | Time | What it says |
 | :--- | :--- | :--- | :--- |
@@ -68,9 +70,42 @@ Numbers marked "comes later" will be updated by Vamshi after the final run (abou
 
 ---
 
-## 4. How to make the HTML slides
+## 4. How to make the HTML slides (step by step, no experience needed)
 
-The easiest way: **one file, `presentation/deck.html`**, one `<section>` per slide, arrow keys to move between slides. Copy the template below into a text editor (Notepad is fine), save it as `deck.html`, and double-click it to open in a browser.
+**Good news: the deck is already made.** Vamshi has put a finished file with all 8 slides here: `presentation/deck.html`. You only change the words.
+
+### What is an HTML file?
+It's a normal text file that a web browser (Chrome, Edge) shows as a page. You edit it in Notepad like any text, and you look at it by double-clicking it.
+
+### Step 1: Get the file
+Ask Vamshi to send you `deck.html` (WhatsApp, email or USB stick). Save it in a new folder on your Desktop called `presentation`.
+
+### Step 2: Look at it
+Double-click `deck.html`. It opens in your browser. Press the **right arrow key** to go to the next slide and the **left arrow key** to go back. Press **F11** for full screen, and **F11** again to exit.
+
+### Step 3: Change the text
+1. **Right-click** `deck.html` → **Open with** → **Notepad**.
+2. Each slide starts with a line like `<!-- ===== SLIDE 2: PROBLEM ===== -->`. Find the slide you want.
+3. Change **only the words between the angle brackets**. Example: in `<p>The old rule engine broke.</p>`, change only `The old rule engine broke.` Never delete `<p>` or `</p>`.
+4. Replace `TEAM NAME HERE` on slide 1 with your team name.
+5. Save with **Ctrl+S**.
+6. Go back to the browser and press **F5** to reload. You see your change.
+
+### Step 4: If something looks broken
+- **Press Ctrl+Z in Notepad** a few times to undo, save, and press F5 in the browser.
+- The most common mistake is deleting a `<` or `>` by accident. Undo and try again.
+- Still broken? Send the file to Vamshi. Never spend more than 5 minutes stuck.
+
+### Step 5: Make a PDF backup (at the end)
+In the browser press **Ctrl+P** → choose **"Save as PDF"** → **Save**. Only the current slide prints, so do this for each slide, or ask Vamshi for help.
+
+### Rules for editing
+- **One idea per slide.** At most 3 short lines.
+- **Numbers only from section 3 of this guide.** Leave `[TBD]` where it says so.
+- **Don't change anything below the line `<script>`.** That part makes the arrow keys work.
+
+### For reference: the basic template
+You don't need this if you use `deck.html`. It's the same structure, shown here so you can see how one slide is built.
 
 ```html
 <!DOCTYPE html>
