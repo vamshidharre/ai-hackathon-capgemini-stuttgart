@@ -64,9 +64,9 @@
     <div class="card step"><b>4 Packager</b>Baut ein getestetes Projekt</div>
   </div>
   <p style="margin-top:1.2em">Die KI entscheidet. Python rechnet.</p>
-  <p style="margin-top:0.6em">🔒 Die KI sieht nie Datenzeilen, nur Spaltennamen und Statistiken.</p>
-  <p>🛡️ Fällt die KI aus, übernehmen sichere Regeln. Ergebnis trotzdem 0,96.</p>
-  <div class="note"><b>Sagen:</b> Die vier Agenten arbeiten wie ein kleines Datenteam. Die KI trifft die Entscheidungen, normales Python rechnet. Fällt die KI aus, laufen Ersatzregeln weiter. Keine Kundendaten gehen an die KI.</div>
+  <p style="margin-top:0.6em">🔒 <b>Datenschutz:</b> Die KI bekommt nur Spaltennamen und Statistiken, keine Zeilen.</p>
+  <p>🛡️ <b>Ausfallsicher:</b> Ohne KI übernehmen feste Regeln. Trotzdem 0,96.</p>
+  <div class="note"><b>Sagen:</b> Die vier Agenten arbeiten wie ein kleines Datenteam. Die KI trifft die Entscheidungen, normales Python rechnet. So funktioniert der Datenschutz: Python liest die Tabelle lokal und schickt der KI nur eine Zusammenfassung, also Spaltennamen, Datentypen und Statistiken. Ein Prüfschritt im Code blockiert jede Nachricht, die Zeilen enthält. So funktioniert die Ausfallsicherheit: Antwortet die KI nicht, zu langsam oder unsinnig, nimmt jeder Agent eine feste Regel, zum Beispiel den bewährten Blend aus LightGBM und HistGB. Ganz ohne KI erreicht der Lauf trotzdem 0,96.</div>
 </section>
 
 <!-- 4 DEMO -->
