@@ -1,0 +1,154 @@
+# Presentation guide (for the pitch team)
+
+**Pitch:** 8:10 PM, 6 minutes, 10% of the score. **Slides due:** 6:15 PM (dry runs start then).
+**Format:** HTML pages that open in any browser. No PowerPoint, no install, nothing to break on the day.
+**You do not need git or Python.** Work in the `presentation/` folder (or anywhere), then send the folder to Vamshi. He adds it to the repo.
+
+---
+
+## 1. The story in one breath (learn this by heart)
+
+> Retail teams route every product to one of 16 buying contacts, and the old rule engine broke. We built a team of four AI agents that turns any table into a tested, ready-to-run model, on its own. One agent reads the data, one picks the model, one checks the model isn't broken, one packages it. On the real data we score 0.96, against 0.91 for the official baseline, for about a sixth of a cent of AI cost per run, and no data ever leaves the computer.
+
+---
+
+## 2. The slides (6 minutes)
+
+| # | Slide | Time | What it says |
+| :--- | :--- | :--- | :--- |
+| 1 | **Problem** | 0:00 – 0:40 | Every SKU goes to one of 16 contacts. Rule engine broke. Classical ML is cheaper and keeps data in-house, but each new table still needs a data scientist. |
+| 2 | **Our answer: four agents** | 0:40 – 1:40 | Diagram: data → Profiler → Modeler → Evaluator → Packager → ready project. "Agents decide meaning, Python does the math. If an agent fails, a safe rule takes over." |
+| 3 | **Demo** | 1:40 – 3:40 | Live run or the backup video (Vamshi records it at 5:30). Point at: (a) the Profiler explaining which columns it dropped and why, (b) the Evaluator catching a broken model and fixing it, (c) the tests passing. |
+| 4 | **Results** | 3:40 – 4:40 | The score table and the cost table below. |
+| 5 | **Why agents, not a script?** | 4:40 – 5:20 | "The winning model is one setting away from 0.13. Our Evaluator catches that, our Profiler catches leaked columns, and every decision comes with a reason." |
+| 6 | **Next steps** | 5:20 – 6:00 | Read straight from a database table, warnings when new suppliers or waves appear, run on demand from the AI tool the team already uses. |
+
+Keep each slide to **one idea, one big number or one diagram, and at most 3 short lines**. You talk; the slide supports.
+
+---
+
+## 3. Numbers you can use (verified, as of 2:30 PM)
+
+Scores are "macro-F1": the average score across all 16 contacts, so small contacts count as much as big ones. 1.0 is perfect.
+
+**Score on the real data**
+| Model | Score |
+| :--- | :--- |
+| Guessing the most common contact | 0.05 |
+| Official baseline (decision tree) | 0.91 |
+| **Our four agents** | **0.96** |
+
+**The "broken model" demo**
+| Step | Score |
+| :--- | :--- |
+| Model with a default setting | 0.13 (ignores the small contacts) |
+| Evaluator blocks it, switches on "class weights" | |
+| Fixed model | 0.97 |
+
+**Cost of one full run**
+| Item | Value |
+| :--- | :--- |
+| AI (LLM) cost | about $0.0016 (a sixth of a cent) |
+| AI tokens | about 10,700 |
+| Run time | about 1.5 to 3.5 minutes (final number comes later today) |
+
+**Works on other data too (same command, no code changes)**
+| Dataset | Ours | Official-style baseline |
+| :--- | :--- | :--- |
+| Retail case (16 contacts) | 0.96 | 0.91 |
+| Adult income (public, 2 classes) | 0.80 | 0.76 |
+| Car evaluation (public, 4 classes) | 0.97 | 0.95 |
+| Our own "nasty" test file with a hidden trap column | 0.40 | 0.37 |
+
+On the nasty file the Profiler found the trap column on its own and removed it, saying it was "a downstream action taken after return". That's a great line for slide 5.
+
+**Honesty slide line (judges like this):** "If you test the official baseline the easy way, it looks like 0.95. Tested properly, it's 0.91. We report the proper numbers."
+
+Numbers marked "comes later" will be updated by Vamshi after the final run (about 5 PM). Leave a placeholder like `[TBD]` until then.
+
+---
+
+## 4. How to make the HTML slides
+
+The easiest way: **one file, `presentation/deck.html`**, one `<section>` per slide, arrow keys to move between slides. Copy the template below into a text editor (Notepad is fine), save it as `deck.html`, and double-click it to open in a browser.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agentic AutoML · Case 3</title>
+<style>
+  body { margin: 0; font-family: Arial, sans-serif; background: #0f1b2d; color: #fff; }
+  section { display: none; height: 100vh; box-sizing: border-box; padding: 8vh 10vw; }
+  section.active { display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-size: 3.2em; margin: 0 0 0.4em; }
+  h2 { font-size: 2.2em; margin: 0 0 0.6em; color: #5bc0eb; }
+  p, li { font-size: 1.6em; line-height: 1.5; }
+  .big { font-size: 5em; font-weight: bold; color: #5bc0eb; }
+  table { font-size: 1.5em; border-collapse: collapse; }
+  td, th { padding: 0.4em 1em; border-bottom: 1px solid #335; text-align: left; }
+  .footer { position: fixed; bottom: 2vh; right: 3vw; opacity: 0.5; font-size: 1em; }
+</style>
+</head>
+<body>
+
+<section class="active">
+  <h1>Agentic AutoML</h1>
+  <p>Four AI agents that turn any table into a tested, ready-to-run model.</p>
+</section>
+
+<section>
+  <h2>The problem</h2>
+  <p>Every product goes to one of 16 buying contacts.<br>The old rule engine broke.</p>
+</section>
+
+<section>
+  <h2>Results</h2>
+  <table>
+    <tr><th>Model</th><th>Score</th></tr>
+    <tr><td>Official baseline</td><td>0.91</td></tr>
+    <tr><td><b>Our agents</b></td><td><b>0.96</b></td></tr>
+  </table>
+</section>
+
+<div class="footer">Team · Capgemini Case 3</div>
+
+<script>
+  const slides = document.querySelectorAll("section");
+  let i = 0;
+  function show(n) {
+    slides[i].classList.remove("active");
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides[i].classList.add("active");
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === " ") show(i + 1);
+    if (e.key === "ArrowLeft") show(i - 1);
+  });
+</script>
+</body>
+</html>
+```
+
+- **To add a slide:** copy one `<section> ... </section>` block and change the text.
+- **Images (diagram, screenshots):** put the file in `presentation/images/` and add `<img src="images/diagram.png" style="max-width:80%">` inside a section.
+- **Big number style:** `<div class="big">0.96</div>`.
+- **Present:** open `deck.html` in Chrome, press F11 for full screen, use the arrow keys.
+- **Backup:** also export a PDF (Chrome: Ctrl+P → "Save as PDF") in case the laptop changes at the venue.
+
+If you prefer, you can ask an AI assistant: "Make my deck.html prettier, keep one section per slide and the arrow-key script". Then check that every number still matches section 3.
+
+---
+
+## 5. Checklist and deadlines
+
+| When | What | Who |
+| :--- | :--- | :--- |
+| Now – 5:00 PM | Build slides 1, 2, 5, 6 (no numbers that change). Slides 3 and 4 with `[TBD]` placeholders. | Pitch team |
+| 5:30 PM | Vamshi sends final numbers and the backup demo video. Fill in the placeholders. | Vamshi → pitch team |
+| 6:15 PM | Deck finished. Send the `presentation/` folder to Vamshi. | Pitch team |
+| 6:15 – 7:15 PM | Two timed dry runs, each under 5:45. Cut words, not slides. | Everyone |
+| 7:45 PM | Submission. | Vamshi |
+
+**Rules:** no client data or screenshots of raw data rows on slides (column names and scores are fine). No API keys in screenshots. Every number on a slide must come from section 3 or from Vamshi.
