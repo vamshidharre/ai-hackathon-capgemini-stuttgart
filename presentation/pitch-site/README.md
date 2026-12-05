@@ -1,5 +1,7 @@
 # Agentic AutoML · Pitch-Deck (Deutsch)
 
+> ## ▶ [Folien öffnen](https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/)
+
 Folien für den AI Hackathon × Capgemini (START Stuttgart), Case 3 „Agentic AutoML“, Team MECB.
 Reines HTML, CSS und JavaScript: kein Build-Schritt, kein Internet nötig.
 

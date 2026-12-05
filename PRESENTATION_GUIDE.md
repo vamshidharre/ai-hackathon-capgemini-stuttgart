@@ -1,5 +1,9 @@
 # Presentation guide (for the pitch team)
 
+> ## ▶ [Open the slides (German, 10 slides)](https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/)
+> Click the link. → / Space = next slide · **F** = fullscreen · **S** = speaker notes · **P** = play the demo video (slide 4).
+> This is the final deck. The older `presentation/deck.html` mentioned below is the earlier English draft.
+
 **Pitch:** 8:10 PM, 6 minutes, 10% of the score. **Slides due:** 6:15 PM (dry runs start then).
 **Format:** HTML pages that open in any browser. No PowerPoint, no install, nothing to break on the day.
 **You do not need git or Python.** The slides are already built in `presentation/deck.html` (8 slides). You only change words in Notepad. Section 4 shows exactly how, step by step. When done, send the file back to Vamshi.

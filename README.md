@@ -1,6 +1,6 @@
 # Local AutoML for tabular classification
 
-> **Pitch deck (German, 10 slides), open in the browser:** https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/
+> ## ▶ [Open the pitch deck (German, 10 slides)](https://vamshidharre.github.io/ai-hackathon-capgemini-stuttgart/presentation/pitch-site/)
 > Use → / Space to move, **F** for fullscreen, **S** for speaker notes. Files: [`presentation/pitch-site/`](presentation/pitch-site/). Offline: [how](#pitch-deck).
 
 Train a binary or multiclass classifier from a CSV.
