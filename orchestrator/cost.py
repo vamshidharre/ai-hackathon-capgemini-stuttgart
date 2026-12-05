@@ -24,6 +24,7 @@ class CostTracker:
             agent: {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_eur": 0.0}
             for agent in ("profiler", "modeler", "evaluator", "packager")
         }
+        self.llm_calls = []
         self.process = psutil.Process() if psutil is not None else None
         self.trace_started = False
         if self.process is None or (
@@ -46,12 +47,16 @@ class CostTracker:
                 "cpu_seconds": time.process_time() - cpu,
             }
 
-    def record_llm(self, agent, *, tokens_in, tokens_out, cost_eur):
+    def record_llm(self, agent, *, model, tokens_in, tokens_out, cost_usd, cost_eur, cost_source, outcome):
         usage = self.llm[agent]
         usage["calls"] += 1
         usage["tokens_in"] += tokens_in
         usage["tokens_out"] += tokens_out
-        usage["cost_eur"] += cost_eur
+        usage["cost_eur"] += cost_eur or 0
+        self.llm_calls.append({
+            "agent": agent, "model": model, "tokens_in": tokens_in, "tokens_out": tokens_out,
+            "cost_usd": cost_usd, "cost_eur": cost_eur, "cost_source": cost_source, "outcome": outcome,
+        })
 
     def snapshot(self):
         wall = time.perf_counter() - self.started_wall
@@ -72,6 +77,7 @@ class CostTracker:
         llm = {key: sum(usage[key] for usage in self.llm.values())
                for key in ("calls", "tokens_in", "tokens_out", "cost_eur")}
         llm["per_agent"] = {agent: usage.copy() for agent, usage in self.llm.items()}
+        llm["requests"] = self.llm_calls.copy()
         cpu_hours = cpu / 3600
         compute = cpu_hours * VCPU_HOUR_EUR
         return {

@@ -5,6 +5,13 @@ CV_FOLDS = 5
 MIN_GATE_SUPPORT = 20
 MODE_BUDGET_SECONDS = {"demo": 60, "full": 8 * 60}
 VCPU_HOUR_EUR = 0.04  # Assumed cloud price per occupied vCPU-hour, in EUR.
+LLM_BASE_URL = "https://openrouter.ai/api/v1"
+LLM_MODEL = "anthropic/claude-haiku-5.5"
+LLM_FALLBACK_MODEL = "openai/gpt-6-luna"
+LLM_TEMPERATURE = 0
+LLM_TIMEOUT_SECONDS = 30
+LLM_USD_PER_MILLION = {LLM_MODEL: (0.10, 0.50), LLM_FALLBACK_MODEL: (0.10, 0.50)}
+USD_PER_EUR = 1.0801  # ECB reference rate, 2026-12-04.
 
 LIGHTGBM_PARAMS = {
     "n_estimators": 400,
