@@ -33,6 +33,12 @@
   body.notes .note { display: block; }
   .footer { position: fixed; bottom: 2.2vh; right: 3vw; color: var(--muted); font-size: 0.95em; }
   body.notes .footer { display: none; }
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    section { display: flex !important; flex-direction: column; justify-content: center; height: 720px; width: 1280px; page-break-after: always; break-after: page; font-size: 13px; }
+    .note, .footer, video { display: none !important; }
+  }
 </style>
 </head>
 <body>
