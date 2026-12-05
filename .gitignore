@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+
+# Secrets & Environment
+.env
+.env.*
+*.key
+
+# ML Artifacts & Runs
+runs/
+output_model_project/
+*.joblib
+*.pkl
+mlruns/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
