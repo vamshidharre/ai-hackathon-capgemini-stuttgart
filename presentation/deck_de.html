@@ -129,7 +129,7 @@
   <div class="note"><b>Sagen:</b> Vielen Dank. Wir freuen uns auf Ihre Fragen.</div>
 </section>
 
-<div class="footer">← → blättern · N für Sprechernotizen</div>
+<div class="footer"><b id="slide-num">1 / 7</b> · ← → blättern · N für Sprechernotizen</div>
 
 <script>
   const slides = document.querySelectorAll("section");
@@ -138,7 +138,9 @@
     slides[i].classList.remove("active");
     i = Math.max(0, Math.min(slides.length - 1, n));
     slides[i].classList.add("active");
+    document.getElementById("slide-num").textContent = (i + 1) + " / " + slides.length;
   }
+  show(0);
   document.addEventListener("keydown", e => {
     if (e.key === "ArrowRight" || e.key === " ") show(i + 1);
     if (e.key === "ArrowLeft") show(i - 1);
