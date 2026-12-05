@@ -64,8 +64,53 @@ Out-of-fold predictions of the submitted run (`runs/20261205T145539Z-7434dda3/oo
 | Antigravity's tuned LightGBM (random search, 10 trials) | `check_antigravity.py` | 0.9608 vs 0.9607 untuned | Tuning adds nothing |
 | Antigravity's numbers on its random split | `check_antigravity.py` | 0.9663 / 0.9673 (duplicates leak) | Not comparable |
 | Early stopping (earlier, by Codex) | — | 0.927 | Worse |
+| LightGBM `n_estimators` 300 / 800 / 1,000 vs 400, same grouped folds, fallback feature plan (17:17-17:27). Fold scores in `docs/iteration_sweep.json`. | inline | 0.9595 / 0.9604 / 0.9607 vs **0.9598**; folds won 2/5, 2/5, 3/5 | **Keep 400** |
+| HistGB `max_iter` 200 / 600 / 1,000 vs 300, same folds (17:27-17:41). Fold scores in `docs/iteration_sweep.json`. | inline | 0.9651 / 0.9646 / 0.9648 vs **0.9647**; folds won 2/5, 0/5, 2/5 | **Keep 300** |
 | Blend's LightGBM 400 → 800 / 1,000 trees (real pipeline, `--no-llm`, only `n_estimators` changed; 17:20-17:38) | `trees_run.py` | 0.9645 → 0.9644 / 0.9643, 1/5 and 1/5 folds won; full run 209 s → 531 s / 550 s (another process shared the CPU) | No gain, 2.5× slower |
 | HistGB alone vs blend, real pipeline, `--no-llm --force-model hgb` / `blend`, back to back on a quiet CPU (17:42-17:48; runs `20261205T164249Z-40ba7a8d`, `20261205T164601Z-01ddfc9d`) | CLI | F1 0.9647 vs 0.9645 (3/5 folds), balanced accuracy 0.9649 vs 0.9612, FPR 0.037% vs 0.036%; wall 135 s vs 192 s (-30%), CPU 782 s vs 1,609 s (-51%); CV 99 s vs 147 s, refit 19 s vs 27 s | Same F1, better balanced accuracy, much cheaper. Not adopted: fails the 4/5 paired rule and is unchecked on Adult/Car/gauntlet |
+
+## Iteration lock (17:48)
+
+Same five grouped folds, deterministic fallback feature plan, only the iteration count changed. Adopt a change only if the mean rises and at least 4 of 5 folds win. Machine-readable copy, including per-fold times: `docs/iteration_sweep.json`.
+
+LightGBM, `class_weight="balanced"`, learning rate 0.05. The 400-tree folds match run `20261205T140112Z-b5797a70`.
+
+| `n_estimators` | Fold 1 | Fold 2 | Fold 3 | Fold 4 | Fold 5 | Mean | Std | vs 400 | Folds won | Fit time |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 300 | 0.9775 | 0.9475 | 0.9382 | 0.9707 | 0.9634 | 0.9595 | 0.0163 | −0.0003 | 2/5 | 58 s |
+| **400** | **0.9805** | **0.9477** | **0.9410** | **0.9667** | **0.9631** | **0.9598** | **0.0157** | — | — | **74 s** |
+| 800 | 0.9808 | 0.9474 | 0.9452 | 0.9667 | 0.9618 | 0.9604 | 0.0146 | +0.0006 | 2/5 | 164 s |
+| 1,000 | 0.9809 | 0.9474 | 0.9453 | 0.9667 | 0.9633 | 0.9607 | 0.0147 | +0.0009 | 3/5 | 239 s |
+
+HistGradientBoosting, `class_weight="balanced"`, learning rate 0.1, early stopping off. The 300-round mean matches the logged HistGB score of 0.9647.
+
+| `max_iter` | Fold 1 | Fold 2 | Fold 3 | Fold 4 | Fold 5 | Mean | Std | vs 300 | Folds won | Fit time |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 200 | 0.9835 | 0.9593 | 0.9481 | 0.9639 | 0.9705 | 0.9651 | 0.0131 | +0.0004 | 2/5 | 69 s |
+| **300** | **0.9836** | **0.9594** | **0.9401** | **0.9637** | **0.9766** | **0.9647** | **0.0168** | — | — | **142 s** |
+| 600 | 0.9834 | 0.9594 | 0.9397 | 0.9637 | 0.9765 | 0.9646 | 0.0169 | −0.0001 | 0/5 | 283 s |
+| 1,000 | 0.9844 | 0.9594 | 0.9402 | 0.9633 | 0.9766 | 0.9648 | 0.0170 | +0.0001 | 2/5 | 288 s |
+
+**Locked:** `n_estimators` 400 and `max_iter` 300. Nothing else cleared the 4/5 rule. Std is the sample standard deviation of the five fold scores.
+
+### LightGBM + XGBoost suggestion (Antigravity, checked 17:50-17:58, `xgb_blend_check.py`)
+Same grouped folds; fast prep from `feature_screen.py`; pipeline settings for LightGBM (400, lr 0.05) and HistGB (300, lr 0.1); XGBoost `hist`, native categories, balanced sample weights, 400 trees, lr 0.1, depth 6, one fixed setting (no tuning). XGBoost was installed only into a scratch folder, not the project. Fit times are 5 folds, quiet CPU.
+
+| Model | Macro-F1 | Balanced acc. | 5-fold fit | Folds won vs LightGBM + HistGB |
+| :--- | :--- | :--- | ---: | :--- |
+| LightGBM 400 | 0.9610 | 0.9565 | 51 s | |
+| HistGB 300 | 0.9646 | 0.9649 | 80 s | |
+| XGBoost hist 400 | 0.9360 | 0.9448 | 68 s | |
+| LightGBM 1000 + early stopping 50 (holdout from the training fold) | 0.9425 | 0.9459 | 78 s | stopped at 145-205 trees |
+| **LightGBM + HistGB (our blend)** | **0.9647** | 0.9615 | 130 s | — |
+| LightGBM + XGBoost (the suggestion) | 0.9632 | 0.9671 | 119 s | 1/5 |
+| HistGB + XGBoost | 0.9669 | 0.9688 | 148 s | 4/5 |
+| LightGBM + HistGB + XGBoost | 0.9666 | 0.9666 | 198 s | 3/5 |
+
+- The suggested LightGBM + XGBoost blend is worse than ours (1/5 folds) and only 9% faster. Rejected.
+- Early stopping, done honestly, is worse again (0.9425). The suggested "OOF threshold tuning" was already tested above (nested per-class scaling): worse. Rejected.
+- HistGB + XGBoost is the only combination that beats our blend on 4/5 folds (+0.002 F1, +0.007 balanced accuracy), but: it is the best of four combinations tried (mild selection), +0.002 is below the test-set noise (~±0.01), it is 13% slower, and it needs a new dependency (`xgboost`). Not adopted on 2026-12-05; the first thing to confirm in the real pipeline if this is picked up again.
+- CatBoost: never scored on grouped folds; one CatBoost training ran ~40+ min in Antigravity's run versus ~3.5 min for our whole pipeline, so it fails the runtime criterion whatever it scores.
 
 ## Why the ceiling is about 0.965
 - Fold-to-fold spread is ± 0.014 and seed noise ± 0.003, while the remaining gap is a handful of rows.
@@ -74,7 +119,7 @@ Out-of-fold predictions of the submitted run (`runs/20261205T145539Z-7434dda3/oo
 ## If someone tries again
 1. Start from the "all features" set; it is the only idea with a consistent gain. Add it to the pipeline as fixed derived features, run a full run, and adopt only under the paired-fold rule.
 2. Untested ideas: a model dedicated to CONTACT_03/08 vs their confusers; per-distributor target statistics computed inside each fold; CatBoost on our grouped folds (Antigravity only ran it on a random split, and it needs ~45 min of CPU).
-3. Do not retry: probability scaling, tuning, early stopping, mixing these models with the blend, more trees (800/1,000).
+3. Do not retry: probability scaling, tuning, early stopping, mixing these models with the blend, more LightGBM trees (800/1,000), or a higher HistGB `max_iter` (600/1,000). The fold-level numbers are locked in `docs/iteration_sweep.json`.
 
 ## How to rerun
 ```powershell
@@ -91,5 +136,8 @@ python experiments/toward_097/check_antigravity.py .
 ```
 ```powershell
 python experiments/toward_097/trees_run.py 800 runs/trees_800
+```
+```powershell
+python experiments/toward_097/xgb_blend_check.py . <folder with xgboost installed>
 ```
 `runs/` is not committed; the mix and scaling tests need a run folder that has `oof_predictions.csv`.
