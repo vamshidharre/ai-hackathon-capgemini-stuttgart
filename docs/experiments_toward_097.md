@@ -64,6 +64,7 @@ Out-of-fold predictions of the submitted run (`runs/20261205T145539Z-7434dda3/oo
 | Antigravity's tuned LightGBM (random search, 10 trials) | `check_antigravity.py` | 0.9608 vs 0.9607 untuned | Tuning adds nothing |
 | Antigravity's numbers on its random split | `check_antigravity.py` | 0.9663 / 0.9673 (duplicates leak) | Not comparable |
 | Early stopping (earlier, by Codex) | — | 0.927 | Worse |
+| Blend's LightGBM 400 → 800 / 1,000 trees (real pipeline, `--no-llm`, only `n_estimators` changed; 17:20-17:38) | `trees_run.py` | 0.9645 → 0.9644 / 0.9643, 1/5 and 1/5 folds won; full run 209 s → 531 s / 550 s (another process shared the CPU) | No gain, 2.5× slower |
 
 ## Why the ceiling is about 0.965
 - Fold-to-fold spread is ± 0.014 and seed noise ± 0.003, while the remaining gap is a handful of rows.
@@ -72,7 +73,7 @@ Out-of-fold predictions of the submitted run (`runs/20261205T145539Z-7434dda3/oo
 ## If someone tries again
 1. Start from the "all features" set; it is the only idea with a consistent gain. Add it to the pipeline as fixed derived features, run a full run, and adopt only under the paired-fold rule.
 2. Untested ideas: a model dedicated to CONTACT_03/08 vs their confusers; per-distributor target statistics computed inside each fold; CatBoost on our grouped folds (Antigravity only ran it on a random split, and it needs ~45 min of CPU).
-3. Do not retry: probability scaling, tuning, early stopping, mixing these models with the blend.
+3. Do not retry: probability scaling, tuning, early stopping, mixing these models with the blend, more trees (800/1,000).
 
 ## How to rerun
 ```powershell
@@ -86,5 +87,8 @@ python experiments/toward_097/prob_scaling.py runs/20261205T145539Z-7434dda3/oof
 ```
 ```powershell
 python experiments/toward_097/check_antigravity.py .
+```
+```powershell
+python experiments/toward_097/trees_run.py 800 runs/trees_800
 ```
 `runs/` is not committed; the mix and scaling tests need a run folder that has `oof_predictions.csv`.
