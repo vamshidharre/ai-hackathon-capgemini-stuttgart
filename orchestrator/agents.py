@@ -1,9 +1,10 @@
 """Agent decisions and the deterministic fallbacks."""
 
+from copy import deepcopy
 from datetime import date
 
 from orchestrator.config import DEMO_PARAMS, LIGHTGBM_PARAMS, MIN_GATE_SUPPORT
-from orchestrator.schemas import MODELER, PROFILER
+from orchestrator.schemas import ACTIONS, EVALUATOR, MODELER, PROFILER
 
 PRIMARY_TRANSFORMS = {"drop", "categorical", "date_to_days"}
 DERIVED_ARITY = {"missing_indicator": 1, "date_diff": 2, "date_in_window": 3,
@@ -141,8 +142,29 @@ def modeler_agent(request, ask=None):
     return model_spec(request["mode"])
 
 
-def evaluator_agent(metrics):
-    model = metrics["models"]["lightgbm"]
+def metrics_summary(metrics):
+    models = metrics["models"]
+    candidate = metrics.get("candidate", "lightgbm")
+    weakest = sorted(models[candidate]["per_class"].items(), key=lambda entry: (entry[1]["f1"], entry[0]))[:5]
+    return {
+        "candidate": candidate, "imbalance": metrics.get("candidate_imbalance", "balanced"),
+        "models": {
+            name: {
+                "macro_f1": {key: round(value, 4) for key, value in stats["macro_f1"].items()},
+                "fold_macro_f1": [round(fold["macro_f1"], 4) for fold in stats["folds"]],
+            }
+            for name, stats in models.items()
+        },
+        "weakest": [
+            {"class": f"class_{index}", "f1": round(stats["f1"], 4), "support": stats["support"]}
+            for index, (_, stats) in enumerate(weakest, 1)
+        ],
+    }
+
+
+def evaluator_agent(metrics, ask=None, plan=None, round_number=0):
+    candidate = metrics.get("candidate", "lightgbm")
+    model = metrics["models"][candidate]
     baseline = metrics["models"]["decision_tree"]
     model_score = model["macro_f1"]["mean"]
     baseline_score = baseline["macro_f1"]["mean"]
@@ -168,13 +190,74 @@ def evaluator_agent(metrics):
         for label, stats in weakest
     )
     reasons.append(f"Weakest classes by OOF F1: {weakest_summary}.")
-    accepted = beats_tree and not failed_classes
-    if not accepted:
-        reasons.append("Gate rejected the candidate and selected balanced LightGBM as the fallback.")
-    return {
-        "agent": "fallback", "action": "accept" if accepted else "fall_back_to",
-        "family": "lightgbm", "reasons": reasons,
+    passed = beats_tree and not failed_classes
+    weighted = metrics.get("candidate_imbalance", "balanced") == "balanced"
+    fallback_action = "accept" if passed else ("fall_back_to" if weighted else "switch_class_weights")
+    fallback = {
+        "agent": "fallback", "action": fallback_action, "family": "lgbm" if fallback_action == "fall_back_to" else None,
+        "gate_passed": passed, "columns": [], "reasons": reasons.copy(),
     }
+    if not passed:
+        detail = "balanced LightGBM as the fallback" if weighted else "a retry with balanced class weights"
+        fallback["reasons"].append(f"Gate rejected the candidate and selected {detail}.")
+    reply = ask("evaluator", {
+        **metrics_summary(metrics), "gate_passed": passed, "round": round_number,
+        "eligible_columns": [
+            name for name, spec in (plan or {}).get("columns", {}).items() if spec["transform"] != "drop"
+        ],
+    }, EVALUATOR) if ask else None
+    if not reply or not reply["diagnosis"].strip() or not any(reason.strip() for reason in reply["reasons"]):
+        return fallback
+    action = reply["action"]
+    if action == "accept" and not passed:
+        return {**fallback, "agent": "llm", "suggested_action": action,
+                "reasons": [*fallback["reasons"], "Python overrode the LLM's accept recommendation.", reply["diagnosis"]]}
+    if action == "fall_back_to" and reply["family"] is None:
+        return {**fallback, "reasons": [*fallback["reasons"], "Ignored fallback suggestion without a model family."]}
+    columns = [
+        column for column in dict.fromkeys(reply["columns"])
+        if (plan or {}).get("columns", {}).get(column, {}).get("transform") in {"keep", "date_to_days", "categorical"}
+    ]
+    reasons.extend([reply["diagnosis"], *(reason for reason in reply["reasons"] if reason.strip())])
+    if action in {"drop_columns", "treat_as_categorical"}:
+        if len(columns) != len(reply["columns"]):
+            reasons.append("Ignored ineligible or duplicate columns in the evaluator recommendation.")
+        if not columns:
+            return {**fallback, "reasons": [*fallback["reasons"], *reasons[-2:]]}
+    return {
+        "agent": "llm", "action": action, "family": reply["family"], "gate_passed": passed,
+        "columns": columns, "reasons": reasons, "diagnosis": reply["diagnosis"],
+    }
+
+
+def refine_candidate(plan, spec, decision, mode):
+    action = decision["action"]
+    new_plan, new_spec = deepcopy(plan), deepcopy(spec)
+    if action == "switch_class_weights":
+        imbalance = "balanced" if spec["imbalance"] == "none" else "none"
+        new_spec["imbalance"] = imbalance
+        new_spec["params"]["class_weight"] = "balanced" if imbalance == "balanced" else None
+    elif action == "fall_back_to":
+        new_spec = model_spec(mode, decision["family"])
+    elif action == "increase_regularization":
+        parameter, increment = {
+            "lightgbm": ("reg_lambda", 1.0), "hist_gradient_boosting": ("l2_regularization", 1.0),
+            "candidate_tree": ("min_samples_leaf", 4),
+        }[spec["family"]]
+        new_spec["params"][parameter] = new_spec["params"].get(parameter, 0) + increment
+    elif action in {"drop_columns", "treat_as_categorical"}:
+        transform = "drop" if action == "drop_columns" else "categorical"
+        changed = set(decision["columns"])
+        for column in changed:
+            new_plan["columns"][column] = {"transform": transform, "reason": "Grouped-CV evaluator refinement"}
+        if transform == "drop":
+            new_plan["derived"] = {
+                name: item for name, item in new_plan.get("derived", {}).items()
+                if not changed.intersection(item["sources"])
+            }
+            if not new_plan["derived"] and all(item["transform"] == "drop" for item in new_plan["columns"].values()):
+                return plan, spec
+    return new_plan, new_spec
 
 
 def packager_agent(request):
@@ -216,8 +299,9 @@ def validate_model_spec(spec):
 def validate_decision(decision):
     if (
         not isinstance(decision["agent"], str)
-        or decision["action"] not in {"accept", "fall_back_to"}
-        or decision["family"] != "lightgbm"
+        or decision["action"] not in ACTIONS
+        or decision["family"] not in {*MODEL_FAMILIES, None}
+        or (decision["action"] == "accept" and not decision["gate_passed"])
         or not isinstance(decision["reasons"], list)
         or not decision["reasons"]
         or not all(isinstance(reason, str) and reason.strip() for reason in decision["reasons"])

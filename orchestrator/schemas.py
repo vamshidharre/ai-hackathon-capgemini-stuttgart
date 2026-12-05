@@ -24,3 +24,11 @@ MODELER = object_schema(
     family=FAMILY, imbalance={"type": "string", "enum": ["balanced", "none"]},
     tune={"type": "boolean", "enum": [False]}, reason=TEXT,
 )
+
+ACTIONS = ("switch_class_weights", "drop_columns", "treat_as_categorical",
+           "increase_regularization", "fall_back_to", "accept")
+EVALUATOR = object_schema(
+    diagnosis=TEXT, action={"type": "string", "enum": list(ACTIONS)},
+    columns=TEXT_LIST, family={"type": ["string", "null"], "enum": ["lgbm", "hgb", "dt", None]},
+    reasons=TEXT_LIST,
+)

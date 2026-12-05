@@ -26,3 +26,20 @@ def test_gate_rejects_a_majority_only_candidate():
     assert any("Zero F1 rule failed" in reason and "rare" in reason for reason in decision["reasons"])
     assert any("rare (F1 0.0000, OOF support 4)" in reason for reason in decision["reasons"])
     assert any("balanced LightGBM" in reason for reason in decision["reasons"])
+
+    def wrongly_accept(name, payload, schema):
+        assert name == "evaluator" and not payload["gate_passed"]
+        assert "majority" not in str(payload)
+        return {"action": "accept", "family": None, "columns": [],
+                "diagnosis": "Misread the candidate", "reasons": ["Looks good"]}
+
+    override = evaluator_agent({"models": models}, wrongly_accept)
+    assert override["agent"] == "llm" and override["action"] == "fall_back_to"
+    assert any("Python overrode" in reason for reason in override["reasons"])
+
+    def correct_weights(name, payload, schema):
+        return {"action": "switch_class_weights", "family": None, "columns": [],
+                "diagnosis": "Majority collapse", "reasons": ["Improve minority recall"]}
+
+    refinement = evaluator_agent({"models": models, "candidate_imbalance": "none"}, correct_weights)
+    assert refinement["agent"] == "llm" and refinement["action"] == "switch_class_weights"
