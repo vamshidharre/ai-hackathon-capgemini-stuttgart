@@ -47,17 +47,34 @@ def cross_validate(features, labels, profile, plan, model_spec, mode):
     }
     validation_indices = np.sort(np.concatenate([test for _, test in splits]))
     demo_model = None
+    oof_folds = []
+    probability_columns = [f"probability:{label}" for label in sorted(train_support.index)]
     for name, (model, model_features) in models.items():
         out_of_fold = np.empty(len(labels), dtype=object)
         fold_scores = []
-        for train, validation in splits:
+        for fold, (train, validation) in enumerate(splits, start=1):
             estimator = clone(model).fit(model_features.iloc[train], labels.iloc[train])
-            predictions = estimator.predict(model_features.iloc[validation])
+            validation_features = model_features.iloc[validation]
+            truth = labels.iloc[validation]
+            if name == "lightgbm":
+                probabilities = estimator.predict_proba(validation_features)
+                classes = estimator.classes_
+                predictions = classes[probabilities.argmax(axis=1)]
+                details = pd.DataFrame(
+                    probabilities, index=truth.index, columns=[f"probability:{label}" for label in classes],
+                ).reindex(columns=probability_columns, fill_value=0.0)
+                details.insert(0, "predicted", predictions)
+                details.insert(0, "actual", truth)
+                details.insert(0, "fold", fold)
+                oof_folds.append(details)
+                if mode == "demo":
+                    demo_model = estimator
+            else:
+                predictions = estimator.predict(validation_features)
             out_of_fold[validation] = predictions
-            fold_scores.append(classification_scores(labels.iloc[validation], predictions))
-            if name == "lightgbm" and mode == "demo":
-                demo_model = estimator
+            fold_scores.append(classification_scores(truth, predictions))
         metrics["models"][name] = summarize_scores(
             fold_scores, labels.iloc[validation_indices], out_of_fold[validation_indices], train_support,
         )
-    return metrics, demo_model
+    oof = pd.concat(oof_folds).sort_index()
+    return metrics, demo_model, oof

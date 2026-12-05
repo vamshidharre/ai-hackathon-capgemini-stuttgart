@@ -80,7 +80,8 @@ def run(args):
             specification = modeler_agent(request)
             validate_model_spec(specification)
             log["agents"]["modeler"] = specification["agent"]
-            metrics, model = cross_validate(features, labels, profile, plan, specification, args.mode)
+            metrics, model, oof = cross_validate(features, labels, profile, plan, specification, args.mode)
+            oof.to_csv(run_dir / "oof_predictions.csv", index_label="source_index")
         with stage("evaluate"):
             decision = evaluator_agent(metrics)
             validate_decision(decision)

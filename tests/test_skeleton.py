@@ -55,7 +55,13 @@ def test_synthetic_walkthrough(tmp_path):
     assert metrics["folds_evaluated"] == 1
     assert metrics["models"].keys() == {"lightgbm", "decision_tree", "dummy"}
     log_line = next(line for line in result.stdout.splitlines() if line.startswith("Run log: "))
-    run_log = json.loads((ROOT / log_line.removeprefix("Run log: ")).read_text(encoding="utf-8"))
+    log_path = ROOT / log_line.removeprefix("Run log: ")
+    run_log = json.loads(log_path.read_text(encoding="utf-8"))
+    oof = pd.read_csv(log_path.with_name("oof_predictions.csv"))
+    assert 0 < len(oof) < len(rows)
+    assert oof["source_index"].is_unique and oof["fold"].unique().tolist() == [1]
+    assert oof["actual"].tolist() == [rows[index]["label"] for index in oof["source_index"]]
+    assert oof.filter(like="probability:").idxmax(axis="columns").str.split(":").str[1].equals(oof["predicted"])
     cost = metrics["cost"]
     assert cost == run_log["cost"]
     assert cost["cpu_seconds"] > 0
