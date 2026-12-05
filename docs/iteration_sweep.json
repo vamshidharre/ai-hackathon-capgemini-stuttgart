@@ -1,0 +1,168 @@
+{
+  "recorded_at": "2026-12-05T17:48:00+01:00",
+  "purpose": "Compare LightGBM n_estimators and HistGradientBoosting max_iter on the same grouped folds, then lock the current settings.",
+  "protocol": {
+    "data": "data/train.csv",
+    "rows": 64053,
+    "target": "contact",
+    "splitter": "StratifiedGroupKFold",
+    "n_splits": 5,
+    "seed": 0,
+    "group": "hash of all feature values, row_id excluded",
+    "feature_plan": "deterministic fallback_profile, not the live Profiler plan",
+    "metric": "macro-F1 on each validation fold",
+    "mean": "arithmetic mean of the five fold scores",
+    "std": "sample standard deviation, ddof=1",
+    "folds_won": "folds with a strictly higher macro-F1 than the current setting",
+    "adopt_if": "higher mean AND at least 4 of 5 folds won",
+    "lightgbm_held_fixed": {
+      "class_weight": "balanced",
+      "learning_rate": 0.05,
+      "num_leaves": 31,
+      "min_child_samples": 5,
+      "n_jobs": -1,
+      "random_state": 0
+    },
+    "histgb_held_fixed": {
+      "class_weight": "balanced",
+      "learning_rate": 0.1,
+      "early_stopping": false,
+      "random_state": 0
+    },
+    "notes": [
+      "Fold scores below are printed to 4 decimals. mean, std, and delta come from the full-precision scores.",
+      "elapsed_s is cumulative within that setting, so the last fold's elapsed_s is the wall time.",
+      "LightGBM 400 reproduces the logged paired run 20261205T140112Z-b5797a70: 0.9805, 0.9477, 0.9410, 0.9667, 0.9631.",
+      "HistGB 300 mean 0.9647 matches the logged HistGradientBoosting mean.",
+      "These are single-model fits. They are separate from trees_run.py, which changed n_estimators inside the full blend pipeline (400 -> 800/1000: blend macro-F1 0.9645 -> 0.9644/0.9643)."
+    ]
+  },
+  "lightgbm_n_estimators": [
+    {
+      "n_estimators": 300,
+      "macro_f1_mean": 0.9595,
+      "macro_f1_std": 0.0163,
+      "wall_seconds": 58.2,
+      "delta_vs_400": -0.0003,
+      "folds_won_vs_400": 2,
+      "folds": [
+        {"fold": 1, "macro_f1": 0.9775, "elapsed_s": 12.0},
+        {"fold": 2, "macro_f1": 0.9475, "elapsed_s": 22.2},
+        {"fold": 3, "macro_f1": 0.9382, "elapsed_s": 35.2},
+        {"fold": 4, "macro_f1": 0.9707, "elapsed_s": 46.4},
+        {"fold": 5, "macro_f1": 0.9634, "elapsed_s": 58.2}
+      ]
+    },
+    {
+      "n_estimators": 400,
+      "current": true,
+      "macro_f1_mean": 0.9598,
+      "macro_f1_std": 0.0157,
+      "wall_seconds": 74.0,
+      "folds": [
+        {"fold": 1, "macro_f1": 0.9805, "elapsed_s": 19.1},
+        {"fold": 2, "macro_f1": 0.9477, "elapsed_s": 32.0},
+        {"fold": 3, "macro_f1": 0.9410, "elapsed_s": 45.2},
+        {"fold": 4, "macro_f1": 0.9667, "elapsed_s": 57.6},
+        {"fold": 5, "macro_f1": 0.9631, "elapsed_s": 74.0}
+      ]
+    },
+    {
+      "n_estimators": 800,
+      "macro_f1_mean": 0.9604,
+      "macro_f1_std": 0.0146,
+      "wall_seconds": 164.1,
+      "delta_vs_400": 0.0006,
+      "folds_won_vs_400": 2,
+      "folds": [
+        {"fold": 1, "macro_f1": 0.9808, "elapsed_s": 24.5},
+        {"fold": 2, "macro_f1": 0.9474, "elapsed_s": 48.8},
+        {"fold": 3, "macro_f1": 0.9452, "elapsed_s": 89.1},
+        {"fold": 4, "macro_f1": 0.9667, "elapsed_s": 127.9},
+        {"fold": 5, "macro_f1": 0.9618, "elapsed_s": 164.1}
+      ]
+    },
+    {
+      "n_estimators": 1000,
+      "macro_f1_mean": 0.9607,
+      "macro_f1_std": 0.0147,
+      "wall_seconds": 238.9,
+      "delta_vs_400": 0.0009,
+      "folds_won_vs_400": 3,
+      "folds": [
+        {"fold": 1, "macro_f1": 0.9809, "elapsed_s": 53.0},
+        {"fold": 2, "macro_f1": 0.9474, "elapsed_s": 93.1},
+        {"fold": 3, "macro_f1": 0.9453, "elapsed_s": 130.8},
+        {"fold": 4, "macro_f1": 0.9667, "elapsed_s": 179.0},
+        {"fold": 5, "macro_f1": 0.9633, "elapsed_s": 238.9}
+      ]
+    }
+  ],
+  "histgb_max_iter": [
+    {
+      "max_iter": 200,
+      "macro_f1_mean": 0.9651,
+      "macro_f1_std": 0.0131,
+      "wall_seconds": 69.2,
+      "delta_vs_300": 0.0004,
+      "folds_won_vs_300": 2,
+      "folds": [
+        {"fold": 1, "macro_f1": 0.9835, "elapsed_s": 13.1},
+        {"fold": 2, "macro_f1": 0.9593, "elapsed_s": 26.8},
+        {"fold": 3, "macro_f1": 0.9481, "elapsed_s": 41.2},
+        {"fold": 4, "macro_f1": 0.9639, "elapsed_s": 54.4},
+        {"fold": 5, "macro_f1": 0.9705, "elapsed_s": 69.2}
+      ]
+    },
+    {
+      "max_iter": 300,
+      "current": true,
+      "macro_f1_mean": 0.9647,
+      "macro_f1_std": 0.0168,
+      "wall_seconds": 142.4,
+      "folds": [
+        {"fold": 1, "macro_f1": 0.9836, "elapsed_s": 40.1},
+        {"fold": 2, "macro_f1": 0.9594, "elapsed_s": 68.5},
+        {"fold": 3, "macro_f1": 0.9401, "elapsed_s": 87.7},
+        {"fold": 4, "macro_f1": 0.9637, "elapsed_s": 105.0},
+        {"fold": 5, "macro_f1": 0.9766, "elapsed_s": 142.4}
+      ]
+    },
+    {
+      "max_iter": 600,
+      "macro_f1_mean": 0.9646,
+      "macro_f1_std": 0.0169,
+      "wall_seconds": 282.7,
+      "delta_vs_300": -0.0001,
+      "folds_won_vs_300": 0,
+      "folds": [
+        {"fold": 1, "macro_f1": 0.9834, "elapsed_s": 42.7},
+        {"fold": 2, "macro_f1": 0.9594, "elapsed_s": 92.3},
+        {"fold": 3, "macro_f1": 0.9397, "elapsed_s": 163.0},
+        {"fold": 4, "macro_f1": 0.9637, "elapsed_s": 220.7},
+        {"fold": 5, "macro_f1": 0.9765, "elapsed_s": 282.7}
+      ]
+    },
+    {
+      "max_iter": 1000,
+      "macro_f1_mean": 0.9648,
+      "macro_f1_std": 0.0170,
+      "wall_seconds": 287.5,
+      "delta_vs_300": 0.0001,
+      "folds_won_vs_300": 2,
+      "folds": [
+        {"fold": 1, "macro_f1": 0.9844, "elapsed_s": 82.0},
+        {"fold": 2, "macro_f1": 0.9594, "elapsed_s": 137.0},
+        {"fold": 3, "macro_f1": 0.9402, "elapsed_s": 204.7},
+        {"fold": 4, "macro_f1": 0.9633, "elapsed_s": 251.8},
+        {"fold": 5, "macro_f1": 0.9766, "elapsed_s": 287.5}
+      ]
+    }
+  ],
+  "lock": {
+    "n_estimators": 400,
+    "max_iter": 300,
+    "adopted_change": false,
+    "reason": "No alternative had a higher mean and won at least 4 of 5 folds. LightGBM 1000 gained 0.0009 and won 3/5. HistGB 1000 gained 0.0001 and won 2/5. HistGB 600 won 0/5. HistGB 200 gained 0.0004 and won 2/5."
+  }
+}
