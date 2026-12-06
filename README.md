@@ -31,6 +31,10 @@ python -m orchestrator.main --data data/train.csv --target contact --test data/t
 
 The demo shows the quality gate rejecting unweighted LightGBM and checking the recovery after class weighting. The test CSV and data dictionary are optional.
 
+## Experimental options (measured, not adopted)
+
+`--recipe recipes/retail_a.json` adds fixed derived features for one dataset; `--force-model blend3` trains a seeded LightGBM + HistGB + XGBoost blend and needs `python -m pip install -r requirements-experiments.txt`. Neither changes the default run. Results and reasons: [accuracy push](docs/accuracy_push_999.md).
+
 ## OpenCode
 
 Start OpenCode from this repository and run:

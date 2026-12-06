@@ -152,6 +152,7 @@ Claim: colsample 0.7, max_bin 127, higher learning rate with early stopping, and
 - The test set has ~15,944 rows, so CONTACT_03 has only about 10 test rows. The real test score will move by about ± 0.01 by chance alone.
 
 ## If someone tries again
+0. Read `docs/accuracy_push_999.md` first (2026-12-06): the "all features" set was run in the real pipeline and made the blend worse (233 vs 210 errors, 0.9626 vs 0.9645), three targeted date gaps also (223, 0.9639), and a seeded LightGBM + HistGB + XGBoost blend raised macro-F1 to 0.9686 (4/5 folds) with 7 more errors.
 1. Start from the "all features" set; it is the only idea with a consistent gain. Add it to the pipeline as fixed derived features, run a full run, and adopt only under the paired-fold rule.
 2. Untested ideas: a model dedicated to CONTACT_03/08 vs their confusers; per-distributor target statistics computed inside each fold; CatBoost on our grouped folds (Antigravity only ran it on a random split, and it needs ~45 min of CPU).
 3. Do not retry: probability scaling, tuning, early stopping, mixing these models with the blend, more LightGBM trees (800/1,000), or a higher HistGB `max_iter` (600/1,000). The fold-level numbers are locked in `docs/iteration_sweep.json`.

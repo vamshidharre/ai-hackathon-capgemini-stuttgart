@@ -44,6 +44,21 @@ The laptop has an NVIDIA GeForce RTX 3060 Laptop GPU (6 GB), but this model cann
 ### Speed note (not adopted)
 Back to back on power (19:39-19:45, `--no-llm`): the same blend with LightGBM at 100 trees took 180 s vs 217 s for 400 trees (17% faster, 1,158 vs 1,729 CPU seconds) at the same score (0.9654 vs 0.9645, 2/5 folds). The model stays at 400 trees.
 
+## Accuracy push toward 99.9 % (2026-12-06, after the event; nothing adopted)
+
+Same grouped folds, `--no-llm`, one full run each. Full write-up: `docs/accuracy_push_999.md`.
+
+| Run | Errors of 64,053 | Accuracy | Macro-F1 | Balanced acc. | Folds won | Adopted |
+| :--- | ---: | ---: | ---: | ---: | ---: | :--- |
+| Baseline: our blend, fallback feature plan | 210 | 0.9967 | 0.9645 | 0.9612 | — | — |
+| a) 12 fixed derived features | 233 | 0.9964 | 0.9626 | 0.9579 | 2/5 | no |
+| b) 3 date gaps from the error analysis | 223 | 0.9965 | 0.9639 | 0.9616 | 3/5 | no |
+| c) LightGBM ×3 seeds + HistGB + XGBoost ×3 seeds | 217 | 0.9966 | 0.9686 | 0.9688 | 4/5 | no (7 more errors) |
+
+- 99.9 % is not reachable: it allows 64 errors, and 63 of the 210 are rows where the training data say something else for every comparable row. 192 of the 210 errors are rows whose distributor/wave/date context is new.
+- c) is the only change that helps the jury's metric (macro-F1 +0.004, balanced accuracy +0.008), at 2.2× the cross-validation time and with a new dependency. Not adopted under the accuracy rule; the team can still choose it.
+- Honest reading of the numbers: the hidden test set mixes in far more new SKU-waves than our folds (26.6 % of test rows share their SKU-wave key with train, 65.3 % of validation rows do). Re-weighted to that mix, expect about **99.35 % accuracy and macro-F1 about 0.94** on the test set, not 99.67 % and 0.9645. This is an estimate; the test labels are hidden.
+
 ## Headline (case data, 16 contacts)
 
 | Model | Macro-F1 (mean ± fold SD) |
