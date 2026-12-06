@@ -1,0 +1,2 @@
+# Only for the experimental, not adopted blend3 model (--force-model blend3), see docs/accuracy_push_999.md.
+xgboost==3.4.1

@@ -19,6 +19,7 @@ MODEL_TITLES = {
     "dummy": "Dummy (most frequent)",
     "hist_gradient_boosting": "Histogram gradient boosting",
     "blend": "LightGBM + HistGB soft vote",
+    "seeded_blend": "Seeded LightGBM + HistGB + XGBoost soft vote",
     "candidate_tree": "Decision tree candidate",
 }
 
@@ -49,8 +50,10 @@ def render_project(out, model, plan):
     shutil.copyfile(templates / "test_inference.py", out / "tests" / "test_inference.py")
     joblib.dump(model, out / "model.joblib")
     write_json(out / "feature_plan.json", plan)
+    members = getattr(model.steps[-1][1], "named_estimators_", {})
+    dependencies = (*DEPENDENCIES, "xgboost") if "xgboost" in members else DEPENDENCIES
     (out / "requirements.txt").write_text(
-        "".join(f"{dependency}=={version(dependency)}\n" for dependency in DEPENDENCIES),
+        "".join(f"{dependency}=={version(dependency)}\n" for dependency in dependencies),
         encoding="utf-8",
     )
 

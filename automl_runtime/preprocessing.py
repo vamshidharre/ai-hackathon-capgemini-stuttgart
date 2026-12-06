@@ -37,6 +37,11 @@ class PrepareFeatures(TransformerMixin, BaseEstimator):
             for column in self.input_columns_
             if self.transforms[column] == "categorical"
         }
+        # Label-free statistics of fitted derived features (levels of a combination, value frequencies).
+        self.derived_state_ = {
+            name: fit_derived(X, item) for name, item in (self.derived or {}).items()
+            if item["transform"] in FITTED_DERIVED
+        }
         return self
 
     def transform(self, X):
@@ -50,17 +55,45 @@ class PrepareFeatures(TransformerMixin, BaseEstimator):
         for column in self.input_columns_:
             if self.transforms[column] == "date_to_days":
                 features[column] = dates_to_days(features[column])
+        state = getattr(self, "derived_state_", {})
         for name, item in (getattr(self, "derived", None) or {}).items():
-            features[name] = derived_values(X, item)
+            features[name] = derived_values(X, item, state.get(name))
         drops = [name for name in self.input_columns_ if self.transforms[name] == "drop"]
         return features.drop(columns=drops) if drops else features
 
 
-def derived_values(table, item):
+FITTED_DERIVED = {"combine", "frequency"}
+
+
+def combined(table, args):
+    """Join two columns into one label; missing if either part is missing."""
+    return table[args[0]].astype("string") + "|" + table[args[1]].astype("string")
+
+
+def fit_derived(table, item):
+    args = item["arguments"]
+    if item["transform"] == "combine":
+        return combined(table, args).astype("category").cat.categories
+    values = table[args[0]].astype("string")
+    return (values.value_counts() / len(table)).to_dict()
+
+
+def derived_values(table, item, state=None):
     action, args = item["transform"], item["arguments"]
     first = table[args[0]]
     if action == "missing_indicator":
         return first.isna().astype(float)
+    if action == "ratio":
+        numerator = pd.to_numeric(first, errors="coerce").astype(float)
+        denominator = pd.to_numeric(table[args[1]], errors="coerce").astype(float)
+        return numerator / denominator.where(denominator != 0)
+    if action == "combine":
+        values = combined(table, args)
+        return pd.Categorical(values, categories=state if state is not None else values.dropna().unique())
+    if action == "frequency":
+        # Share of fitted rows with the same value; values never seen in fitting count as 0.
+        values = first.astype("string")
+        return values.map(state or {}).astype(float).fillna(0.0).where(values.notna())
     if action == "equals":
         return first.astype("string").eq(table[args[1]].astype("string")).astype(float)
     dates = parse_dates(first)

@@ -7,6 +7,8 @@ DEFAULT_MODEL = "blend"
 MODEL_FAMILIES = {
     "lgbm": "lightgbm", "hgb": "hist_gradient_boosting", "blend": "blend", "dt": "candidate_tree",
 }
+# Measured but not adopted: reachable only with --force-model, never offered to the Modeler agent.
+EXPERIMENTAL_FAMILIES = {"blend3": "seeded_blend"}
 MODE_BUDGET_SECONDS = {"demo": 60, "full": 8 * 60}
 VCPU_HOUR_EUR = 0.04  # Assumed cloud price per occupied vCPU-hour, in EUR.
 LLM_BASE_URL = "https://openrouter.ai/api/v1"
@@ -36,3 +38,10 @@ HGB_PARAMS = {
     "class_weight": "balanced", "max_iter": 300, "learning_rate": 0.1,
     "early_stopping": False, "random_state": SEED,
 }
+
+# Seeded three-family blend (--force-model blend3), attempt c) of the accuracy push on 2026-12-06: not adopted,
+# see docs/accuracy_push_999.md. Needs xgboost (requirements-experiments.txt). Row and column subsampling make the
+# seeds differ; HistGB has no randomness at these settings, so it is fitted once.
+BLEND_SEEDS = (0, 1, 2)
+SEEDED_SUBSAMPLE = 0.8
+XGB_PARAMS = {"n_estimators": 400, "learning_rate": 0.1, "max_depth": 6, "n_jobs": -1, "random_state": SEED}

@@ -1,0 +1,18 @@
+{
+  "name": "retail_fixed_features_a",
+  "description": "Attempt a) of the accuracy push (2026-12-06): the fixed 'all features' set from docs/experiments_toward_097.md.",
+  "derived": [
+    {"transform": "date_diff", "arguments": ["catalog_approval_date", "store_delivery_date"], "reason": "Days from delivery to catalog approval"},
+    {"transform": "date_diff", "arguments": ["compliance_check_date", "store_delivery_date"], "reason": "Days from delivery to compliance check"},
+    {"transform": "date_diff", "arguments": ["agreement_start_date", "store_delivery_date"], "reason": "Days from delivery to agreement start"},
+    {"transform": "date_diff", "arguments": ["agreement_end_date", "store_delivery_date"], "reason": "Days from delivery to agreement end"},
+    {"transform": "date_diff", "arguments": ["sku_activation_date", "store_delivery_date"], "reason": "Days from delivery to SKU activation"},
+    {"transform": "date_diff", "arguments": ["listing_effective_date", "store_delivery_date"], "reason": "Days from delivery to listing"},
+    {"transform": "date_diff", "arguments": ["wave_lock_date", "store_delivery_date"], "reason": "Days from delivery to wave lock"},
+    {"transform": "ratio", "arguments": ["total_replenishment_qty", "wave_order_qty"], "reason": "Total quantity per ordered unit"},
+    {"transform": "ratio", "arguments": ["wave_order_qty", "units_per_pack"], "reason": "Ordered units per pack"},
+    {"transform": "combine", "arguments": ["distributor_id", "product_category_id"], "reason": "Distributor within product category"},
+    {"transform": "frequency", "arguments": ["distributor_id"], "reason": "How common the distributor is"},
+    {"transform": "frequency", "arguments": ["assortment_wave_id"], "reason": "How common the wave is"}
+  ]
+}

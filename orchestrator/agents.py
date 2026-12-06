@@ -3,12 +3,15 @@
 from copy import deepcopy
 from datetime import date
 
-from orchestrator.config import DEFAULT_MODEL, DEMO_PARAMS, HGB_PARAMS, LIGHTGBM_PARAMS, MIN_GATE_SUPPORT, MODEL_FAMILIES
+from orchestrator.config import (
+    DEFAULT_MODEL, DEMO_PARAMS, EXPERIMENTAL_FAMILIES, HGB_PARAMS, LIGHTGBM_PARAMS, MIN_GATE_SUPPORT, MODEL_FAMILIES,
+)
 from orchestrator.schemas import ACTIONS, EVALUATOR, MODELER, PACKAGER, PROFILER
 
 PRIMARY_TRANSFORMS = {"drop", "categorical", "date_to_days"}
 DERIVED_ARITY = {"missing_indicator": 1, "date_diff": 2, "date_in_window": 3,
-                 "sentinel_flag": 2, "equals": 2}
+                 "sentinel_flag": 2, "equals": 2, "ratio": 2, "combine": 2, "frequency": 1}
+DERIVED_LIMIT = 20
 
 
 def fallback_profile(profile):
@@ -90,27 +93,7 @@ def profiler_agent(profile, ask=None, dictionary=""):
             plan["columns"][args[0]] = {"transform": action, "reason": item["reason"]}
 
     for item in derived_items:
-        action, args = item["transform"], item["arguments"]
-        sources = args
-        if action == "sentinel_flag" or (action == "date_in_window" and all(map(is_iso_date, args[1:]))):
-            sources = args[:1]
-        date_sources = sources if action in {"date_diff", "date_in_window", "sentinel_flag"} else ()
-        if (
-            len(args) != DERIVED_ARITY[action]
-            or any(name not in columns or name == plan["id_column"] for name in sources)
-            or any(not columns[name]["is_date"] for name in date_sources)
-            or (action == "sentinel_flag" and not is_iso_date(args[1]))
-            or (action == "date_in_window" and len(sources) == 1 and args[1] > args[2])
-            or not item["reason"].strip()
-            or len(plan["derived"]) >= 20
-        ):
-            plan["rejected"].append(f"Skipped {action} with invalid arguments, blank reason, or exhausted feature limit")
-            continue
-        number = len(plan["derived"]) + 1
-        name = f"derived_{number}_{action}"
-        while name in columns:
-            name += "_"
-        plan["derived"][name] = {**item, "sources": sources}
+        add_derived(plan, item, columns, DERIVED_LIMIT)
 
     for item in reply["suspected_leakage"]:
         if item["column"] in columns and item["reason"].strip():
@@ -127,6 +110,54 @@ def profiler_agent(profile, ask=None, dictionary=""):
         fallback = fallback_profile({**profile, "target": target, "columns": columns})
         return {**exclude_leakage(fallback, excluded),
                 "rejected": [*plan["rejected"], "Plan removed every usable feature"]}
+    return plan
+
+
+def add_derived(plan, item, columns, limit):
+    """Validate one derived-feature request against the profile and add it to the plan."""
+    action, args = item["transform"], item["arguments"]
+    sources = args
+    if action == "sentinel_flag" or (action == "date_in_window" and all(map(is_iso_date, args[1:]))):
+        sources = args[:1]
+    date_sources = sources if action in {"date_diff", "date_in_window", "sentinel_flag"} else ()
+    numeric_sources = sources if action == "ratio" else ()
+    excluded = plan.get("excluded_leakage", {})
+    if (
+        action not in DERIVED_ARITY
+        or len(args) != DERIVED_ARITY[action]
+        or any(name not in columns or name == plan["id_column"] or name in excluded for name in sources)
+        or any(not columns[name]["is_date"] for name in date_sources)
+        or any(columns[name]["textual"] for name in numeric_sources)
+        or (action in {"ratio", "combine"} and args[0] == args[1])
+        or (action == "sentinel_flag" and not is_iso_date(args[1]))
+        or (action == "date_in_window" and len(sources) == 1 and args[1] > args[2])
+        or not item["reason"].strip()
+        or len(plan["derived"]) >= limit
+    ):
+        plan["rejected"].append(f"Skipped {action} with invalid arguments, blank reason, or exhausted feature limit")
+        return False
+    number = len(plan["derived"]) + 1
+    name = f"derived_{number}_{action}"
+    while name in columns:
+        name += "_"
+    plan["derived"][name] = {**item, "sources": sources}
+    return True
+
+
+def apply_recipe(plan, recipe, profile):
+    """Add the fixed derived features of an optional recipe file to a feature plan.
+
+    The recipe is dataset knowledge kept outside the code, like the data dictionary: a list of
+    derived-feature requests in the Profiler's vocabulary. Every item passes the same validation.
+    """
+    plan.setdefault("derived", {})
+    plan.setdefault("rejected", [])
+    known = {(item["transform"], tuple(item["arguments"])) for item in plan["derived"].values()}
+    for item in recipe["derived"]:
+        request = {"transform": item["transform"], "arguments": list(item["arguments"]), "reason": item["reason"]}
+        if (request["transform"], tuple(request["arguments"])) not in known:
+            add_derived(plan, request, profile["columns"], 2 * DERIVED_LIMIT)
+    plan["recipe"] = recipe.get("name", "recipe")
     return plan
 
 
@@ -151,13 +182,13 @@ def model_spec(mode, family=DEFAULT_MODEL, imbalance="balanced", agent="fallback
     elif family == "hgb":
         params = HGB_PARAMS.copy()
         imbalance = "balanced"
-    elif family == "blend":
+    elif family in {"blend", "blend3"}:
         params = {"class_weight": "balanced"}
         imbalance = "balanced"
     else:
         params = {"class_weight": weight, "max_depth": 20, "random_state": 42}
     return {
-        "agent": agent, "family": MODEL_FAMILIES[family], "params": params,
+        "agent": agent, "family": {**MODEL_FAMILIES, **EXPERIMENTAL_FAMILIES}[family], "params": params,
         "imbalance": imbalance, "tune": False,
         "reason": reason or f"{family} is the fixed grouped-CV fallback for macro-F1",
     }
@@ -273,13 +304,13 @@ def evaluator_agent(metrics, ask=None, plan=None, round_number=0, forced_demo=Fa
 def refine_candidate(plan, spec, decision, mode):
     action = decision["action"]
     new_plan, new_spec = deepcopy(plan), deepcopy(spec)
-    if action == "switch_class_weights" and spec["family"] not in {"hist_gradient_boosting", "blend"}:
+    if action == "switch_class_weights" and spec["family"] not in {"hist_gradient_boosting", "blend", "seeded_blend"}:
         imbalance = "balanced" if spec["imbalance"] == "none" else "none"
         new_spec["imbalance"] = imbalance
         new_spec["params"]["class_weight"] = "balanced" if imbalance == "balanced" else None
     elif action == "fall_back_to" and decision["family"] in MODEL_FAMILIES:
         new_spec = model_spec(mode, decision["family"])
-    elif action == "increase_regularization" and spec["family"] != "blend":
+    elif action == "increase_regularization" and spec["family"] not in {"blend", "seeded_blend"}:
         parameter, increment = {
             "lightgbm": ("reg_lambda", 1.0), "hist_gradient_boosting": ("l2_regularization", 1.0),
             "candidate_tree": ("min_samples_leaf", 4),
@@ -349,7 +380,7 @@ def validate_feature_plan(plan, profile):
 def validate_model_spec(spec):
     if (
         not isinstance(spec["agent"], str)
-        or spec["family"] not in MODEL_FAMILIES.values()
+        or spec["family"] not in {*MODEL_FAMILIES.values(), *EXPERIMENTAL_FAMILIES.values()}
         or not isinstance(spec["params"], dict)
         or spec["params"].get("class_weight") not in {"balanced", None}
         or spec["tune"] is not False

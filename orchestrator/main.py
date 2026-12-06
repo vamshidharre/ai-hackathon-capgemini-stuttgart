@@ -1,6 +1,7 @@
 """Profile, evaluate, and package a tabular classification pipeline."""
 
 import argparse
+import json
 import subprocess
 import sys
 import warnings
@@ -15,6 +16,7 @@ import pandas as pd
 
 from automl_runtime.prediction import read_features_csv
 from orchestrator.agents import (
+    apply_recipe,
     evaluator_agent,
     exclude_leakage,
     fallback_profile,
@@ -29,7 +31,7 @@ from orchestrator.agents import (
     validate_package,
 )
 from orchestrator.config import (
-    FORCED_DEMO_THREADS, FORCED_DEMO_TREES, MIN_GATE_SUPPORT, MODE_BUDGET_SECONDS,
+    EXPERIMENTAL_FAMILIES, FORCED_DEMO_THREADS, FORCED_DEMO_TREES, MIN_GATE_SUPPORT, MODE_BUDGET_SECONDS,
     MODEL_FAMILIES, RECOVERY_DEMO_TREES,
 )
 from orchestrator.cost import CostTracker
@@ -89,6 +91,8 @@ def run(args):
             if unlabeled_count:
                 warnings.warn(f"Excluded {unlabeled_count} rows with missing training labels.", stacklevel=2)
             write_json(run_dir / "profile.json", profile)
+            if getattr(args, "recipe", None) is not None:
+                apply_recipe(plan, json.loads(args.recipe.read_text(encoding="utf-8-sig")), profile)
             validate_feature_plan(plan, profile)
             write_json(run_dir / "proposed_feature_plan.json", plan)
             log["feature_summary"] = {"suspected_leakage": plan.get("suspected_leakage", [])}
@@ -186,7 +190,7 @@ def run(args):
                 changed_plan = exclude_leakage(fallback_profile(profile), plan.get("excluded_leakage", {}))
             changes_model = any(changed_spec[key] != specification[key] for key in ("family", "params"))
             changes_features = any(changed_plan.get(key, {}) != plan.get(key, {}) for key in ("columns", "derived"))
-            family_codes = {name: code for code, name in MODEL_FAMILIES.items()}
+            family_codes = {name: code for code, name in {**MODEL_FAMILIES, **EXPERIMENTAL_FAMILIES}.items()}
             repeats_failed_family = (not decision["gate_passed"] and decision["action"] == "fall_back_to"
                                      and decision["family"] == family_codes[specification["family"]])
             if (changes_model or changes_features) and not repeats_failed_family:
@@ -234,8 +238,9 @@ def run(args):
             fitted_model = model[metrics["candidate"]]
         if specification["family"] == "lightgbm":
             cost.cpu_cores = fitted_model.named_steps["classifier"].booster_.params["num_threads"]
-        elif specification["family"] == "blend":
+        elif specification["family"] in {"blend", "seeded_blend"}:
             lightgbm = fitted_model.named_steps["classifier"].named_estimators_["lightgbm"]
+            lightgbm = getattr(lightgbm, "estimators_", [lightgbm])[0]
             cost.cpu_cores = lightgbm.booster_.params["num_threads"]
         elif specification["family"] in {"candidate_tree", "decision_tree", "dummy"}:
             cost.cpu_cores = 1
@@ -338,8 +343,10 @@ def main():
     parser.add_argument("--target")
     parser.add_argument("--test", type=Path)
     parser.add_argument("--docs", type=Path, help="Optional data dictionary for the profiler")
+    parser.add_argument("--recipe", type=Path, help="Optional JSON file with fixed derived features for this dataset")
     parser.add_argument("--no-llm", action="store_true", help="Use deterministic agents without network calls")
-    parser.add_argument("--force-model", choices=["lgbm_default", *MODEL_FAMILIES], help="Force a candidate recipe")
+    parser.add_argument("--force-model", choices=["lgbm_default", *MODEL_FAMILIES, *EXPERIMENTAL_FAMILIES],
+                        help="Force a candidate recipe (blend3 is experimental and needs xgboost)")
     parser.add_argument("--compare-models", action="store_true",
                         help="Measure the three balanced recipes on one shared grouped CV split")
     parser.add_argument("--mode", choices=MODE_BUDGET_SECONDS, default="full")

@@ -13,17 +13,27 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 from sklearn.tree import DecisionTreeClassifier
 
+from automl_runtime.models import BalancedXGB, SeedAverage
 from automl_runtime.preprocessing import PrepareFeatures, category_codes
-from orchestrator.config import CV_FOLDS, HGB_PARAMS, LIGHTGBM_PARAMS, SEED
+from orchestrator.config import (
+    BLEND_SEEDS, CV_FOLDS, HGB_PARAMS, LIGHTGBM_PARAMS, SEED, SEEDED_SUBSAMPLE, XGB_PARAMS,
+)
 from baseline.baseline_model import build_pipeline as build_official_tree
 from orchestrator.tools.evaluate import classification_scores, reference_plan, summarize_scores
 
 
-def build_hgb(plan, profile, params):
+def build_hgb(plan, profile, params, features=None):
     categories = [name for name, spec in plan["columns"].items() if spec["transform"] == "categorical"]
     native_mask = [profile["columns"][name]["cardinality"] <= 254 for name in categories]
     other_count = sum(spec["transform"] not in {"drop", "categorical"} for spec in plan["columns"].values())
-    other_count += len(plan.get("derived", {}))
+    for name, item in plan.get("derived", {}).items():
+        if item["transform"] != "combine":
+            other_count += 1
+            continue
+        # A combination is categorical: native when it has few enough levels, ordinal codes otherwise.
+        categories.append(name)
+        levels = features.groupby(item["arguments"], observed=True).ngroups if features is not None else 255
+        native_mask.append(levels <= 254)
     encoding = ColumnTransformer(
         [("categories", FunctionTransformer(category_codes), categories)],
         remainder="passthrough",
@@ -43,11 +53,22 @@ def build_model(plan, model_spec, features=None, profile=None):
     if family == "lightgbm":
         classifier = LGBMClassifier(**model_spec["params"])
     elif family == "hist_gradient_boosting":
-        classifier = build_hgb(plan, profile, model_spec["params"])
+        classifier = build_hgb(plan, profile, model_spec["params"], features)
     elif family == "blend":
         classifier = VotingClassifier([
             ("lightgbm", LGBMClassifier(**LIGHTGBM_PARAMS)),
-            ("hgb", build_hgb(plan, profile, HGB_PARAMS)),
+            ("hgb", build_hgb(plan, profile, HGB_PARAMS, features)),
+        ], voting="soft")
+    elif family == "seeded_blend":
+        seeded_lightgbm = LGBMClassifier(**{
+            **LIGHTGBM_PARAMS, "subsample": SEEDED_SUBSAMPLE, "subsample_freq": 1,
+            "colsample_bytree": SEEDED_SUBSAMPLE,
+        })
+        seeded_xgboost = BalancedXGB(**XGB_PARAMS, subsample=SEEDED_SUBSAMPLE, colsample_bytree=SEEDED_SUBSAMPLE)
+        classifier = VotingClassifier([
+            ("lightgbm", SeedAverage(seeded_lightgbm, BLEND_SEEDS)),
+            ("hgb", build_hgb(plan, profile, HGB_PARAMS, features)),
+            ("xgboost", SeedAverage(seeded_xgboost, BLEND_SEEDS)),
         ], voting="soft")
     elif family == "decision_tree":
         prepared = steps[0][1].fit_transform(features)
