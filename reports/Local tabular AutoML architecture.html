@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local tabular AutoML architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a research write-up for the team, calm and exact
+   IDEA a journal article: one reading column, wide figures and tables breaking out
+   PICTURE the pipeline drawn as two lanes, Python decides above, agents propose below, gate and fallback ladder in ultramarine
+   COLOUR white ground, near-black ink, ultramarine accent, cool grey rules; night #0d0e18
+   TYPE Spectral 500 for headings, Inter for text
+   LAYOUT title and conclusion across the top, diagram full width beneath, section links, then the article */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e9e8f2);--soft:light-dark(#55565e,#a9abbd);--acc:light-dark(#1d2bd8,#8f9bff);--on:light-dark(#ffffff,#0d0e18);--line:light-dark(#d9dbe3,#2c2f45);--panel:light-dark(#f4f5fa,#161828);--tint:light-dark(#eef0ff,#1a1d3a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.62 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--acc);text-underline-offset:2px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);margin:0 0 14px;max-width:16em}
+.ask{font-size:clamp(17px,1.6vw,19px);max-width:46em;margin:0 0 6px}
+.meta{color:var(--soft);font-size:14px;margin:0 0 22px}
+figure{margin:0}
+.hero{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:18px 0 10px}
+.scroll{overflow-x:auto}
+.hero svg{display:block;width:100%;min-width:900px;height:auto}
+figcaption{color:var(--soft);font-size:14px;margin-top:8px}
+svg text{font-family:Inter,system-ui,sans-serif;fill:currentColor;font-size:13px}
+svg .t{font-weight:600}
+svg .s{font-size:12px;fill:var(--soft)}
+svg .lane{font-family:Spectral,Georgia,serif;font-size:19px;font-weight:600}
+svg .box{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+svg .agent{fill:var(--bg);stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 4}
+svg .gate{fill:var(--acc)}
+svg .gate+text,svg .on{fill:var(--on)}
+svg .route{stroke:var(--acc);stroke-width:2.2;fill:none}
+svg .adv{stroke:currentColor;stroke-width:1.3;stroke-dasharray:5 4;fill:none;opacity:.75}
+svg .chip{fill:var(--tint);stroke:var(--acc);stroke-width:1.2}
+svg .lbl{font-size:12px;fill:var(--soft);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+nav{position:relative;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;max-width:1180px;margin:0 auto;padding:10px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;padding:8px 12px;border-radius:999px;text-decoration:none;color:var(--ink);font-size:14px;font-weight:500;min-height:36px}
+nav a:hover,nav a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav{position:sticky;top:0}}
+article{padding-bottom:64px}
+article>*{max-width:760px;margin-left:auto;margin-right:auto}
+article>.tbl,article>figure.wide{max-width:1180px}
+article h2{font-size:clamp(26px,3vw,34px);margin-top:56px;margin-bottom:14px;padding-top:22px;border-top:1px solid var(--line)}
+article h3{font-size:22px;margin-top:34px;margin-bottom:8px}
+article p,article li{max-width:760px}
+.summary{background:var(--tint);border-radius:6px;padding:20px 24px;margin-top:8px}
+.summary p{margin:0}
+strong{font-weight:600}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.tbl{margin-top:18px;margin-bottom:26px;border-top:2px solid var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}
+th{text-align:left;font-weight:600;padding:10px 12px;border-bottom:1px solid var(--ink);vertical-align:bottom}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:hover{background:var(--panel)}
+td code,th code{font-size:12.5px}
+.diag{background:var(--panel);border-radius:6px;padding:16px}
+.diag pre.mermaid{margin:0;font-size:13px;white-space:pre}
+.diag pre.mermaid[data-processed]{white-space:normal;display:flex;justify-content:center}
+.foot{color:var(--soft);font-size:14px;border-top:1px solid var(--line);padding-top:18px;margin-top:48px}
+@media(max-width:600px){
+body{font-size:16px}
+table{font-size:13px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}
+.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--soft);font-weight:600;font-size:12.5px}
+.stack td:empty{display:none}
+.summary{padding:16px}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+<div class="top">
+<h1>Python decides, agents propose, gates promote</h1>
+<p class="ask">Keep balanced LightGBM as the incumbent and wrap it in a shared-fold harness: Python freezes the splits, scores a small portfolio on identical folds and promotes only through a noise-calibrated gate. The four agents propose; they never decide.</p>
+<p class="meta">Research report, 5 December 2026. <a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/reports/Local%20tabular%20AutoML%20architecture.md" target="_blank" rel="noopener">Markdown source</a> and <a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/tree/claude/eager-shannon-7togp5/research_notes/Local%20tabular%20AutoML%20architecture" target="_blank" rel="noopener">research notes</a> on GitHub. Claims are tagged published, measured or to verify.</p>
+<figure class="hero">
+<div class="scroll">
+<svg viewBox="0 0 1200 445" role="img" aria-label="Pipeline in two lanes. Python runs ingest, profile, feature plan, frozen folds, portfolio, OOF store, decision layer and statistics, the quality gate and packaging. Agents below only propose: the Profiler a plan, the Modeler an ordering, the Evaluator one refinement, the Packager prose. If the gate fails, promotion falls back to the next passing candidate, then the incumbent, then the DecisionTree, then human review.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2bd8" style="fill:var(--acc)"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+</defs>
+<text class="lane" x="13" y="44">Python decides</text>
+<g id="stations"></g>
+<text class="lbl" x="1062" y="62" text-anchor="middle">pass</text>
+<text class="lane" x="13" y="291">Agents</text>
+<text class="lane" x="13" y="313">propose</text>
+<text class="s" x="13" y="334">each falls back to</text>
+<text class="s" x="13" y="350">a deterministic default</text>
+<rect class="agent" x="140" y="270" width="260" height="52" rx="6"/>
+<text class="t" x="270" y="292" text-anchor="middle">Profiler</text>
+<text class="s" x="270" y="310" text-anchor="middle">types, transforms, leakage flags</text>
+<rect class="agent" x="430" y="270" width="150" height="52" rx="6"/>
+<text class="t" x="505" y="292" text-anchor="middle">Modeler</text>
+<text class="s" x="505" y="310" text-anchor="middle">orders the portfolio</text>
+<rect class="agent" x="680" y="270" width="200" height="52" rx="6"/>
+<text class="t" x="780" y="292" text-anchor="middle">Evaluator</text>
+<text class="s" x="780" y="310" text-anchor="middle">one refinement, max 1 round</text>
+<rect class="agent" x="1069" y="270" width="118" height="52" rx="6"/>
+<text class="t" x="1128" y="292" text-anchor="middle">Packager</text>
+<text class="s" x="1128" y="310" text-anchor="middle">model card prose</text>
+<path class="adv" d="M204 128V268" marker-end="url(#ag)"/>
+<text class="lbl" x="196" y="196" text-anchor="end">aggregates,</text>
+<text class="lbl" x="196" y="212" text-anchor="end">names, dictionary</text>
+<path class="adv" d="M336 270V130" marker-end="url(#ag)"/>
+<text class="lbl" x="344" y="196">proposal, validated</text>
+<text class="lbl" x="344" y="212">leaks need corroboration</text>
+<path class="adv" d="M560 270V130" marker-end="url(#ag)"/>
+<text class="lbl" x="552" y="204" text-anchor="end">order</text>
+<path class="adv" d="M864 128V268" marker-end="url(#ag)"/>
+<text class="lbl" x="856" y="204" text-anchor="end">summaries</text>
+<path class="adv" d="M680 296H630V130" marker-end="url(#ag)"/>
+<text class="lbl" x="638" y="236">refinement, same folds</text>
+<path class="adv" d="M1128 270V130" marker-end="url(#ag)"/>
+<text class="lbl" x="1120" y="196" text-anchor="end">prose, numbers</text>
+<text class="lbl" x="1120" y="212" text-anchor="end">checked</text>
+<path class="route" d="M996 128V370" marker-end="url(#ar)"/>
+<text class="lbl" x="988" y="352" text-anchor="end">gate fails</text>
+<rect class="chip" x="900" y="374" width="192" height="48" rx="6"/>
+<text class="t" x="996" y="394" text-anchor="middle">Next passing candidate</text>
+<text class="s" x="996" y="412" text-anchor="middle">ranked by lower CI bound</text>
+<rect class="chip" x="760" y="374" width="120" height="48" rx="6"/>
+<text class="t" x="820" y="394" text-anchor="middle">Incumbent</text>
+<text class="s" x="820" y="412" text-anchor="middle">re-validated</text>
+<rect class="chip" x="620" y="374" width="120" height="48" rx="6"/>
+<text class="t" x="680" y="394" text-anchor="middle">DecisionTree</text>
+<text class="s" x="680" y="412" text-anchor="middle">reference</text>
+<rect class="chip" x="480" y="374" width="120" height="48" rx="6"/>
+<text class="t" x="540" y="394" text-anchor="middle">Human review</text>
+<text class="s" x="540" y="412" text-anchor="middle">never the Dummy</text>
+<path class="route" d="M900 398H882" marker-end="url(#ar)"/>
+<path class="route" d="M760 398H742" marker-end="url(#ar)"/>
+<path class="route" d="M620 398H602" marker-end="url(#ar)"/>
+<text class="t" x="466" y="394" text-anchor="end">Fallback order</text>
+<text class="s" x="466" y="412" text-anchor="end">each tried only if the one before fails</text>
+</svg>
+</div>
+<figcaption>Solid blue marks the promotion route Python owns; dashed lines are advisory agent input. Every candidate, including the Evaluator's refinement, is scored on the same frozen folds.</figcaption>
+</figure>
+</div>
+</header>
+<nav aria-label="Sections"><div class="scroll"><a href="#summary">Summary</a><a href="#one-harness-five-decision-points-every-path-ending-in-a-tested-project">Architecture</a><a href="#ingestion-rules-that-hold-for-any-csv-and-what-a-dictionary-upgrades">Data handling</a><a href="#validation-must-mirror-deployment-and-charge-for-model-selection">Validation</a><a href="#a-five-model-portfolio-fits-the-budget-foundation-models-mostly-do-not">Models</a><a href="#imbalance-weighting-and-decision-rules-compete-under-one-gate">Imbalance</a><a href="#agents-add-semantics-and-explanation-not-accuracy">Agents</a><a href="#experiments-ranked-by-information-per-cpu-minute">Experiments</a><a href="#phased-plan-for-the-existing-cli">Plan</a><a href="#conclusion">Conclusion</a></div></nav>
+<article class="band">
+<h2 id="summary">Summary</h2>
+<div class="summary"><p>The best next architecture for our CLI is not a new model family or a smarter agent but a <strong>gated, shared-fold candidate harness around the incumbent balanced LightGBM</strong>: Python freezes one set of splits per dataset (duplicate-hash groups by default, entity or time blocks when deployment demands them), trains a small portfolio on exactly those folds, keeps every candidate's out-of-fold (OOF) probabilities, applies a cross-fitted decision rule, and promotes only through a noise-calibrated quality gate with a fixed fallback order. Three facts drive this. Our own fold-to-fold noise is about <strong>0.013 macro-F1</strong> (case run: 0.9601 ± 0.0129), so most plausible improvements are invisible without paired, same-fold statistics; picking the best of several candidates on the same cross-validation is optimistically biased, with damage that "can be surprisingly large" (<a href="https://jmlr.org/papers/volume11/cawley10a/cawley10a.pdf" target="_blank" rel="noopener">Cawley &amp; Talbot 2010</a>); and for strong tree ensembles, tuning the decision threshold matches or beats rebalancing at lower cost (<a href="https://arxiv.org/pdf/2201.08528" target="_blank" rel="noopener">Elor &amp; Averbuch-Elor</a>). The model shortlist stays small (the incumbent, a reweighted or decision-rule LightGBM variant, CatBoost at defaults, the official DecisionTree and Dummy references, HistGradientBoosting as a cheap check), while tabular foundation models get only a timed side experiment: TabICLv2 is BSD-3-licensed but its CPU cost at our scale is undocumented, TabPFN 2.5 and later forbid production and commercial use of their outputs, and TabPFN v2 stops at 10 classes and 10,000 samples. The four agents stay with narrower authority: supplying the data dictionary moved case macro-F1 by <strong>+0.0003</strong> while input tokens rose <strong>56%</strong>, so their measurable value is semantic (a post-outcome date, a code stored as an integer, an entity key) and explanatory, and Python owns every decision that changes measured performance. The full case run takes <strong>~220 s</strong> of the 480 s budget, which leaves room for one extra GBDT family on five folds plus a decision layer that costs seconds; the first change to build is that decision layer and a paired promotion test, fed by OOF probabilities <code>cross_validate</code> already computes, and experiment E1 decides whether the offsets stay.</p></div>
+<h2 id="one-harness-five-decision-points-every-path-ending-in-a-tested-project">One harness, five decision points, every path ending in a tested project</h2>
+<p>The design keeps what already works in <code>orchestrator/main.py</code>: a deterministic state machine, schema-validated agent replies, a deterministic fallback for every agent, refit on all rows, and a fresh-venv pytest. It changes three things. Candidates become a portfolio scored on shared, frozen folds. Every candidate's OOF probabilities are kept and passed through one decision layer and one statistics module. Promotion becomes a gate with an explicit order of already-evaluated fallbacks, replacing the current "beat the DecisionTree by any amount" rule.</p>
+<figure class="wide"><div class="scroll diag"><pre class="mermaid">flowchart TD
+    A[&quot;CSV + target&lt;br/&gt;optional data dictionary&quot;] --&gt; B[&quot;Ingest - Python&lt;br/&gt;null tokens, drop missing labels,&lt;br/&gt;canonical dtypes, duplicate hash&quot;]
+    B --&gt; C[&quot;Profile - Python&lt;br/&gt;aggregates only, no cell values&quot;]
+    C --&gt; D{&quot;LLM reachable and&lt;br/&gt;reply schema-valid?&quot;}
+    D -- yes --&gt; E[&quot;Profiler agent&lt;br/&gt;types, transforms, leakage suspicions&quot;]
+    D -- no --&gt; F[&quot;Deterministic fallback plan&quot;]
+    E --&gt; G[&quot;Plan validator - Python&lt;br/&gt;column enum, fixed menu,&lt;br/&gt;dictionary contradiction check&quot;]
+    G --&gt; H{&quot;Leakage flag corroborated?&lt;br/&gt;dictionary timing OR&lt;br/&gt;statistical detector&quot;}
+    H -- yes --&gt; I[&quot;Exclude column, log reason&quot;]
+    H -- no --&gt; J[&quot;Keep column, surface for review&quot;]
+    F --&gt; K[&quot;Feature plan - Python-owned&quot;]
+    I --&gt; K
+    J --&gt; K
+    A -.-&gt;|&quot;entity key, time role&quot;| L
+    K --&gt; L{&quot;Split builder&lt;br/&gt;deployment = future records?&lt;br/&gt;entity key known?&quot;}
+    L -- &quot;future&quot; --&gt; M[&quot;Forward-chaining time blocks with gap&quot;]
+    L -- &quot;entity&quot; --&gt; N[&quot;StratifiedGroupKFold on&lt;br/&gt;entity + duplicate groups&quot;]
+    L -- &quot;neither&quot; --&gt; O[&quot;StratifiedGroupKFold on&lt;br/&gt;duplicate-hash groups&quot;]
+    M --&gt; P[&quot;Frozen folds, seeds, repeats&quot;]
+    N --&gt; P
+    O --&gt; P
+    C -.-&gt; MA[&quot;Modeler agent - optional&lt;br/&gt;orders portfolio within budget&quot;]
+    MA -.-&gt; Q
+    P --&gt; Q[&quot;Portfolio on identical folds&lt;br/&gt;LGBM balanced incumbent, LGBM variant,&lt;br/&gt;CatBoost, DecisionTree ref, Dummy&quot;]
+    Q --&gt; R[&quot;OOF probability store&quot;]
+    R --&gt; S[&quot;Decision layer&lt;br/&gt;prior correction, temperature,&lt;br/&gt;cross-fitted class offsets&quot;]
+    S --&gt; T[&quot;Statistics&lt;br/&gt;paired corrected t, ROPE,&lt;br/&gt;BBC-CV, Wilson per class&quot;]
+    T --&gt; U[&quot;Evaluator agent&lt;br/&gt;one menu refinement, max 1 round&quot;]
+    U --&gt; V{&quot;Refinement valid&lt;br/&gt;and within budget?&quot;}
+    V -- yes --&gt; Q
+    V -- no --&gt; W
+    T --&gt; W{&quot;Quality gate G0-G5&quot;}
+    W -- pass --&gt; X[&quot;Promote best passing candidate&quot;]
+    W -- fail --&gt; Y[&quot;Next passing candidate by lower CI bound,&lt;br/&gt;else incumbent, else DecisionTree,&lt;br/&gt;else stop for human review&quot;]
+    X --&gt; Z[&quot;Refit on all labelled rows&quot;]
+    Y --&gt; Z
+    Z --&gt; AA[&quot;Package: model.joblib incl. decision rule,&lt;br/&gt;feature_plan.json, metadata + SHA-256,&lt;br/&gt;hashed requirements, tests, drift profile&quot;]
+    AA --&gt; AB[&quot;Packager agent prose,&lt;br/&gt;every number checked against facts table&quot;]
+    AB --&gt; AC[&quot;Fresh-venv pytest&quot;]</pre></div><figcaption>Detailed flow with every decision point. Diamonds are evaluated by Python; agent boxes fall back to deterministic defaults.</figcaption></figure>
+<p><strong>Legend.</strong> Solid arrows carry data or artifacts. Dashed arrows carry advisory input: the dictionary's entity key and time role, and the optional Modeler ordering. Diamonds are decision points, always evaluated by Python. Each agent box (Profiler, Modeler, Evaluator, Packager) has an implicit fallback: when the LLM is unreachable, times out or returns schema-invalid JSON twice, Python takes the same deterministic default it uses today. That fallback is the walking skeleton, which must pass the gate on its own. The refinement loop adds at most one candidate, scored on the same folds and entered into the same OOF store, so post-selection estimates account for it.</p>
+<p>The table below gives the evidence behind each major choice. Each row is tagged <strong>published</strong> (a primary source says it), <strong>measured</strong> (our own runs), or <strong>to verify</strong> (our inference, still to be confirmed on our datasets).</p>
+<div class="tbl scroll"><table class="stack">
+<thead>
+<tr>
+<th>Choice</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frozen duplicate-hash groups as the default split</td>
+<td>Random split gave the official tree 0.952 versus 0.909 grouped, with 7,854 duplicate feature rows (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/PLAN.md" target="_blank" rel="noopener">PLAN.md §2</a>); duplicates across the split are leakage type L1.4 (<a href="https://arxiv.org/pdf/2207.07048" target="_blank" rel="noopener">Kapoor &amp; Narayanan</a>)</td>
+<td>measured + published</td>
+</tr>
+<tr>
+<td>Paired same-fold comparison with a noise margin</td>
+<td>Fold SD ≈ 0.013 (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/docs/reusability_results.md" target="_blank" rel="noopener">reusability results</a>); naive CV intervals undercover, by about 1.6× in one worked example (<a href="https://arxiv.org/pdf/2104.00673" target="_blank" rel="noopener">Bates et al.</a>); a ROPE of ±1% is a defensible equivalence band (<a href="https://jmlr.org/papers/volume18/16-305/16-305.pdf" target="_blank" rel="noopener">Benavoli et al.</a>)</td>
+<td>measured + published</td>
+</tr>
+<tr>
+<td>BBC-CV for the post-selection estimate</td>
+<td>Nearly unbiased, slightly conservative versus nested CV, about one tenth of nested CV's compute, no retraining (<a href="https://arxiv.org/pdf/1708.07180" target="_blank" rel="noopener">Tsamardinos et al.</a>)</td>
+<td>published; group resampling is our adaptation</td>
+</tr>
+<tr>
+<td>Decision layer on OOF probabilities</td>
+<td>For strong GBDTs, threshold optimisation matches or beats balancing (<a href="https://arxiv.org/pdf/2201.08528" target="_blank" rel="noopener">Elor</a>); class weights distort probabilities (<a href="https://lightgbm.readthedocs.io/en/stable/pythonapi/lightgbm.LGBMClassifier.html" target="_blank" rel="noopener">LightGBM docs</a>)</td>
+<td>published (binary evidence); multiclass to verify</td>
+</tr>
+<tr>
+<td>CatBoost as the second family</td>
+<td>Best CPU GBDT at defaults on the live TabArena board, 1363 versus 1182 Elo for LightGBM (<a href="https://huggingface.co/spaces/TabArena/leaderboard/resolve/main/data/entrants_models/imputation_yes/splits_all/tasks_all/datasets_all/website_leaderboard.csv" target="_blank" rel="noopener">TabArena CSV</a>)</td>
+<td>published (log-loss/AUC, not macro-F1)</td>
+</tr>
+<tr>
+<td>Agents limited to proposals, with corroborated leakage exclusion</td>
+<td>Dictionary effect +0.0003 macro-F1 (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/docs/reusability_results.md" target="_blank" rel="noopener">reusability results</a>); LLM features hurt test scores even behind a validation loop (<a href="https://arxiv.org/pdf/2410.17787" target="_blank" rel="noopener">Küken et al.</a>)</td>
+<td>measured + published</td>
+</tr>
+<tr>
+<td>joblib in a pinned environment, plus hashes</td>
+<td>scikit-learn supports no cross-version loading, and pickle runs code on load (<a href="https://scikit-learn.org/1.8/model_persistence.html" target="_blank" rel="noopener">sklearn persistence</a>)</td>
+<td>published</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="ingestion-rules-that-hold-for-any-csv-and-what-a-dictionary-upgrades">Ingestion rules that hold for any CSV, and what a dictionary upgrades</h2>
+<p>Every step from CSV to deployed project should be deterministic Python. Agents contribute only hypotheses, which the plan validator accepts or rejects. The existing <code>PrepareFeatures</code> transformer in <code>automl_runtime/preprocessing.py</code> already encodes the right core contract. It stores fitted category levels at <code>fit</code> time, forces the same <code>pd.Categorical</code> levels at <code>transform</code> time, so an unseen level becomes NaN, and raises a clear error for a missing required column. The gaps lie upstream (null tokens, dtype drift, sentinels, free text) and in which statistics may touch labels.</p>
+<p><strong>Missing labels and missing values.</strong> The CLI already drops rows with missing labels and warns, which is right: the gauntlet's 30 unlabelled rows were excluded (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/docs/reusability_results.md" target="_blank" rel="noopener">reusability results</a>). Two additions are worth making. Normalise null tokens such as "", "NA", "N/A", "null" and "?" at ingestion, before profiling. Adult uses "?", and un-normalised tokens appear as a spurious category that hides the real missing rate. Also log the class mix and segment of dropped rows, because labels missing not at random shift the training distribution. For feature values, leave NaN in place for LightGBM and HistGradientBoosting. The largest study we found showed native missing-value handling (MIA) was the best non-bagged method and roughly 100-200× cheaper than bagged imputation (<a href="https://arxiv.org/pdf/2202.10580" target="_blank" rel="noopener">Perez-Lebel et al.</a>). The same study found MIA "not significantly better than the masked imputations", so missing-indicator columns stay worthwhile wherever a non-tree model or an imputer is involved. One LightGBM subtlety matters. At a categorical split, NaN and negative codes always go to the right child, together with every category outside the split's left set (<a href="https://github.com/microsoft/LightGBM/blob/v4.7.0/include/LightGBM/tree.h" target="_blank" rel="noopener">LightGBM tree.h</a>). A null with a meaning, such as "not shipped yet", should therefore become an explicit <code>__MISSING__</code> level rather than NaN, so the model can split on it.</p>
+<p><strong>Unseen categories.</strong> LightGBM documents that "at predict() time, categories not seen during training will be treated as missing values" (<a href="https://lightgbm.readthedocs.io/en/stable/Advanced-Topics.html" target="_blank" rel="noopener">LightGBM Advanced Topics</a>). HistGradientBoosting does the same (<a href="https://scikit-learn.org/1.8/modules/generated/sklearn.ensemble.HistGradientBoostingClassifier.html" target="_blank" rel="noopener">sklearn 1.8 HGBC</a>). CatBoost's documentation does not state its behaviour. Its CTR formula implies that an unseen value receives the prior, but that is an inference, not a documented guarantee (<a href="https://catboost.ai/docs/en/concepts/algorithm-main-stages_cat-to-numberic.md" target="_blank" rel="noopener">CatBoost CTR docs</a>). If CatBoost enters the portfolio, it needs its own generated unseen-category test. Three practical traps remain. With <code>categorical_feature="auto"</code>, an ordered pandas Categorical is silently treated as numeric. CSV readers turn "12" into "12.0" depending on whether the column contains NaN. A category-column count that differs from training raises "train and valid dataset categorical_feature do not match" (<a href="https://github.com/microsoft/LightGBM/blob/v4.7.0/python-package/lightgbm/basic.py" target="_blank" rel="noopener">LightGBM basic.py</a>). Canonicalise category strings at ingestion, pass <code>categorical_feature</code> explicitly, and have <code>predict.py</code> report an unseen-level rate per column, because each unseen level is pooled silently with the "other" branch.</p>
+<p><strong>High-cardinality categoricals and integer codes.</strong> The retail IDs are legitimate signal: <code>assortment_wave_id</code> alone predicts the contact for 92% of rows, and all 350 test waves appear in training (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/PLAN.md" target="_blank" rel="noopener">PLAN.md §2</a>). The question is encoding, not dropping. LightGBM's own guidance is that very-high-cardinality features often work best treated as numeric or embedded, with <code>min_data_per_group</code> and <code>cat_smooth</code> as the regularisers. Its defaults are <code>max_cat_to_onehot=4</code>, <code>cat_smooth=10</code>, <code>min_data_per_group=100</code> and <code>max_cat_threshold=32</code> (<a href="https://lightgbm.readthedocs.io/en/stable/Advanced-Topics.html" target="_blank" rel="noopener">LightGBM Advanced Topics</a>, <a href="https://lightgbm.readthedocs.io/en/stable/Parameters.html" target="_blank" rel="noopener">Parameters</a>). The strongest encoder evidence, from Pargent et al., favours <strong>GLMM-based target encoding with 5-fold cross-fitting</strong>, not simple smoothed target encoding. That study used xgboost without native categorical support and never tested LightGBM's native splits (<a href="https://arxiv.org/pdf/2104.00629" target="_blank" rel="noopener">Pargent et al.</a>), so native-versus-encoded is a question for our own grouped CV. If target encoding is tried, note that sklearn's <code>TargetEncoder</code> cross-fits internally with <code>StratifiedKFold</code>, which has no groups. Duplicate twins can then land in different inner folds and leak each other's labels, so OOF encodings must be computed with our own group folds (<a href="https://scikit-learn.org/1.8/modules/generated/sklearn.preprocessing.TargetEncoder.html" target="_blank" rel="noopener">sklearn TargetEncoder</a>). HistGradientBoosting's native categorical support caps cardinality at <code>max_bins</code> (≤255), which rules it out for a 352-level ID without encoding (<a href="https://scikit-learn.org/1.8/modules/generated/sklearn.ensemble.HistGradientBoostingClassifier.html" target="_blank" rel="noopener">sklearn 1.8 HGBC</a>). For integer-coded categories, Python should raise flags only: low cardinality, non-contiguous values, names containing <code>_code</code>, <code>type</code> or <code>status</code>, or zero-padded strings in the raw CSV. The decision should come from the dictionary or a CV comparison of both representations. Codes should also be remapped to consecutive levels, since LightGBM warns about sparse codes (<a href="https://github.com/microsoft/LightGBM/blob/v4.7.0/src/io/bin.cpp" target="_blank" rel="noopener">LightGBM bin.cpp</a>).</p>
+<p><strong>Free text and dates.</strong> skrub's <code>StringEncoder</code> (char 3-4-gram TF-IDF, then a 30-component SVD) is a serialisable default for genuine text. Its only routing rule, however, is cardinality ≥ 40, which cannot tell text from opaque IDs (<a href="https://github.com/skrub-data/skrub/blob/0.12.0/skrub/_table_vectorizer.py" target="_blank" rel="noopener">skrub TableVectorizer</a>, <a href="https://github.com/skrub-data/skrub/blob/0.12.0/skrub/_string_encoder.py" target="_blank" rel="noopener">StringEncoder</a>). We found no published thresholds for separating text from IDs, so a token-count, length and unique-ratio heuristic tuned on the gauntlet is a <strong>to-verify</strong> engineering choice. Dates should become relative numbers. Sentinels (2099-12-31 is "evergreen" in the case data) should become NaN plus a flag <em>before</em> any date difference is computed. The reference date should be fixed and stored in the fitted pipeline, never <code>datetime.now()</code>. Today <code>parse_dates</code> accepts only ISO <code>YYYY-MM-DD</code>, so non-ISO date strings currently fall through to categorical treatment.</p>
+<p><strong>Duplicates and rare classes.</strong> Hashing all feature values into CV groups, as <code>cross_validate</code> does, handles exact duplicates (leakage type L1.4). Conflicting-label duplicates should be reported as an irreducible-noise ceiling, not dropped. Rare classes need stronger handling than today's "drop below 2 rows". <code>StratifiedKFold</code> and <code>StratifiedGroupKFold</code> only <em>warn</em> when a class has fewer members than <code>n_splits</code>, and raise only when every class does (<a href="https://github.com/scikit-learn/scikit-learn/blob/1.8.0/sklearn/model_selection/_split.py" target="_blank" rel="noopener">sklearn _split.py</a>). Support should therefore be counted in <strong>distinct groups</strong>, not rows: a class whose five rows share one duplicate group behaves like a one-row class. The current <code>n_splits = min(5, smallest class, groups)</code> should become <code>min(5, smallest per-class group count)</code>, with a floor of 3 and an explicit warning.</p>
+<p><strong>Suspected leakage.</strong> Kapoor &amp; Narayanan's verified taxonomy is the checklist: L1.1-L1.4 (no clean train/test separation, including preprocessing and feature selection on all data and duplicates), L2 (illegitimate features), and L3.1-L3.3 (temporal leakage, non-independence, sampling bias). It was built from errors affecting <strong>329 papers in 17 fields</strong> (<a href="https://arxiv.org/pdf/2207.07048" target="_blank" rel="noopener">Kapoor &amp; Narayanan</a>). Deterministic detectors cannot decide alone. A single-feature purity detector would flag <code>assortment_wave_id</code> (92% alone), which is legitimate. The planted <code>refund_issued_date</code> had a presence-only AUC of 0.8486 that a missingness-as-label detector would flag, but so might a legitimately informative missingness pattern. The workable rule combines two signals. Exclude a column automatically when the dictionary says it is recorded after the outcome, or when an LLM's semantic flag coincides with a <em>timing-type</em> statistical signal (missingness predicting the label, or a date that typically falls after the row's other event dates). Otherwise keep the column and surface it. Today <code>profiler_agent</code> excludes any column the LLM marks <code>exclude: true</code> without corroboration, which this rule would tighten. Every detector that touches labels must run inside training folds with the same groups, or the detectors themselves leak (L1.2/L1.3).</p>
+<h3 id="what-changes-when-a-data-dictionary-is-supplied">What changes when a data dictionary is supplied</h3>
+<p>A dictionary does not make the model more accurate on the case data: it moved macro-F1 from 0.9598 to 0.9601 at 3,390 extra input tokens (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/docs/reusability_results.md" target="_blank" rel="noopener">reusability results</a>). What it does is turn several guesses into checkable facts. Published LLM column-typing results (above 85% F1) were obtained <em>with</em> cell values (<a href="https://ceur-ws.org/Vol-3462/TADA1.pdf" target="_blank" rel="noopener">Korini &amp; Bizer</a>), so they are an upper bound for our names-and-aggregates setting.</p>
+<div class="tbl scroll"><table class="stack">
+<thead>
+<tr>
+<th>Decision</th>
+<th>Without dictionary</th>
+<th>With dictionary</th>
+<th>Python still verifies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Semantic type (ID, code, text, measure)</td>
+<td>Heuristic flags; LLM reading of names is a hypothesis tested in CV</td>
+<td>Declared type decides: code → categorical even if integer; measurement → numeric</td>
+<td>Contradictions (an "identifier" with low cardinality, a "date" that parses &lt;50%)</td>
+</tr>
+<tr>
+<td>Null meaning</td>
+<td>NaN, native handling</td>
+<td>"Not applicable" → explicit level; "unknown" → NaN; "not yet happened" → leakage suspect</td>
+<td>Null rate per class and missingness-as-label AUC</td>
+</tr>
+<tr>
+<td>Timing and leakage</td>
+<td>Flag only when statistics and LLM agree</td>
+<td>"Recorded after outcome" → hard exclusion</td>
+<td>Logged; feature-loss cost measured</td>
+</tr>
+<tr>
+<td>CV groups</td>
+<td>Exact-duplicate hash</td>
+<td>Declared entity key (customer, SKU) unioned with the duplicate hash</td>
+<td>Per-fold class counts; groups per class ≥ folds</td>
+</tr>
+<tr>
+<td>Split type</td>
+<td>Grouped k-fold</td>
+<td>Event-time column plus "predict future records" → forward-chaining blocks</td>
+<td>Enough distinct periods for ≥3 folds</td>
+</tr>
+<tr>
+<td>Sentinels, units, shared vocabularies</td>
+<td>Far-future date heuristic</td>
+<td>Declared sentinels feed <code>sentinel_flag</code>; shared code lists share fitted levels</td>
+<td>Sentinel frequency check</td>
+</tr>
+<tr>
+<td>Rare-class merging</td>
+<td>Never; drop below the fold-support floor, with a report</td>
+<td>Allowed only along a declared hierarchy</td>
+<td>Merged support recount</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="validation-must-mirror-deployment-and-charge-for-model-selection">Validation must mirror deployment and charge for model selection</h2>
+<p>The split should be chosen by the deployment question, not by convenience. Duplicate-hash grouping is the floor. When the dictionary or the user names an entity key and deployment means new entities, group on that key too, since block or group CV "is nearly universally more appropriate than random cross-validation if the goal is predicting to new data" (<a href="https://www.biometrie.uni-freiburg.de/mitarbeiter/dormann/roberts-et-al-2017-ecography.pdf" target="_blank" rel="noopener">Roberts et al. 2017</a>). The organisers' SKU-grouped test key is absent from the case data (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/PLAN.md" target="_blank" rel="noopener">PLAN.md §2</a>), so a useful stress test is a second estimate grouped on <code>assortment_wave_id</code>. That estimate deliberately understates performance on this test set, where every wave is known, but shows what reuse on genuinely new waves would deliver. <code>StratifiedGroupKFold</code> only stratifies on a best-effort basis: its greedy assignment "might produce imbalanced splits even if perfect stratification is possible", and with a few large groups it behaves close to <code>GroupKFold</code> (<a href="https://scikit-learn.org/1.8/modules/cross_validation.html" target="_blank" rel="noopener">sklearn 1.8 User Guide</a>). Per-fold class counts must therefore be logged. When deployment means <em>future</em> records, use forward chaining. <code>TimeSeriesSplit</code> supports <code>gap</code> as an embargo and expanding windows (<a href="https://scikit-learn.org/1.8/modules/generated/sklearn.model_selection.TimeSeriesSplit.html" target="_blank" rel="noopener">sklearn TimeSeriesSplit</a>). For non-stationary series, out-of-sample schemes, especially repeated holdout across several test periods, gave the most accurate estimates (<a href="https://arxiv.org/pdf/1905.11744" target="_blank" rel="noopener">Cerqueira et al.</a>). scikit-learn's guide lists no splitter that combines time order and groups, so a small custom splitter is needed: sort groups by first timestamp and forward-chain over group blocks. A time column should drive the split only when the dictionary or user says deployment is forward in time. Otherwise it stays a feature.</p>
+<p>Every data-dependent step belongs inside the training folds: imputation, encoding, feature selection, leakage detectors, class weights, decision-rule offsets and calibration. scikit-learn's own demonstration is stark. Selecting features on all data before CV scores 0.76 accuracy on a <em>random</em> target, against 0.5 with the selection done after the split (<a href="https://scikit-learn.org/1.8/common_pitfalls.html" target="_blank" rel="noopener">sklearn Common pitfalls</a>). Our pipeline already re-fits <code>PrepareFeatures</code> per fold through <code>clone(model).fit</code>. The new risks are the decision layer and the Evaluator. Offsets tuned on the same OOF predictions used for reporting are a selection step. An Evaluator <code>drop_columns</code> action chosen after seeing CV results is also a selection step.</p>
+<p>Estimating performance after automated selection is where the current CLI is weakest. The reported number is the winner's mean fold score, which is optimistic by construction. Full nested CV would multiply the ~150 s LightGBM cross-validation roughly fivefold, which does not fit in 8 minutes. The affordable fix is <strong>bootstrap bias-corrected CV (BBC-CV)</strong>. It bootstraps rows of the pooled N × C OOF prediction matrix, picks the best configuration on in-bag rows and scores it on out-of-bag rows, with no retraining. In simulations it was slightly more conservative than nested CV (0.013 accuracy points of extra bias on average), cost about one tenth as much, and gave "accurate or somewhat conservative" confidence intervals (<a href="https://arxiv.org/pdf/1708.07180" target="_blank" rel="noopener">Tsamardinos et al.</a>). Two adaptations are ours and unverified. The first is resampling groups rather than rows. The second is adding every decision-rule variant and the Evaluator's refinement as extra columns of the matrix, because BBC-CV corrects only for choices represented in it. Reports should also state what CV estimates: the average error over training sets drawn from the population, not the error of the specific refit artifact (<a href="https://arxiv.org/pdf/2104.00673" target="_blank" rel="noopener">Bates et al.</a>). Naive fold-based intervals undercover; in their worked example the required widening was about 1.6×, but the factor depends on the setting and should not be hard-coded. An untouched group holdout is a coarse extra check at best: with 29-31-row classes, a 15-20% holdout holds only 5-6 rows of each rare class.</p>
+<h2 id="a-five-model-portfolio-fits-the-budget-foundation-models-mostly-do-not">A five-model portfolio fits the budget; foundation models mostly do not</h2>
+<p>Published rankings come from budgets far above ours. TabArena tunes each model with 200 random configurations under 8-fold inner CV, caps each configuration at one hour on 8 CPU cores, and runs foundation models on a 48 GB L40S GPU (<a href="https://arxiv.org/html/2506.16791v4" target="_blank" rel="noopener">TabArena v4</a>). Only its <em>default</em> rows are a realistic prior for an 8-minute, 16-core run. On the live leaderboard (snapshot 2026-12-03), CatBoost at defaults scores <strong>1363 Elo</strong> against <strong>1182</strong> for LightGBM. LightGBM overtakes CatBoost only after tuning (1367) and post-hoc ensembling (1410), and default GPU foundation models occupy the top places: TabPFN-3.5 at 1868 and TabICLv2 at 1567 (<a href="https://huggingface.co/spaces/TabArena/leaderboard/resolve/main/data/entrants_models/imputation_yes/splits_all/tasks_all/datasets_all/website_leaderboard.csv" target="_blank" rel="noopener">live TabArena CSV</a>). These Elo scores rest on ROC-AUC and log-loss, not macro-F1. The multiclass slice holds only 8 datasets (<a href="https://huggingface.co/spaces/TabArena/leaderboard/resolve/main/data/entrants_models/imputation_no/splits_all/tasks_multiclass/datasets_all/website_leaderboard.csv" target="_blank" rel="noopener">multiclass CSV</a>). The imbalanced-multiclass slice holds 3, with intervals as wide as +880/−652 Elo, and there tuned LightGBM (1480) and CatBoost T+E (1481) sit above TabICLv2 (1396) (<a href="https://huggingface.co/spaces/TabArena/leaderboard/resolve/main/data/entrants_models/imputation_no/splits_all/tasks_multiclass/datasets_imbalanced/website_leaderboard.csv" target="_blank" rel="noopener">imbalanced-multiclass CSV</a>). Older benchmarks point the same way with their own caveats. Grinsztajn et al. binarised and balanced every classification target and truncated training sets to 10k rows (<a href="https://arxiv.org/pdf/2207.08815" target="_blank" rel="noopener">Grinsztajn et al.</a>). McElfresh et al. found light tuning of CatBoost often matters more than the choice between GBDT and neural networks (<a href="https://arxiv.org/abs/2305.02997" target="_blank" rel="noopener">McElfresh et al.</a>). TabRepo found a CPU-only portfolio of 3 configurations beats every AutoML system except AutoGluon, and tuned plus ensembled CatBoost "surprisingly strong" (<a href="https://arxiv.org/html/2311.02971v3" target="_blank" rel="noopener">TabRepo</a>). None of these studies covers many-class, imbalanced data scored by macro-F1, which is exactly our case.</p>
+<div class="tbl scroll"><table class="stack">
+<thead>
+<tr>
+<th>Model</th>
+<th>Role</th>
+<th>License (code / weights)</th>
+<th>Hardware, limits</th>
+<th>Python 3.14</th>
+<th>Deployment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LightGBM 4.7.0, <code>class_weight="balanced"</code></td>
+<td>Incumbent</td>
+<td>MIT</td>
+<td>CPU; fast at 64k × 37</td>
+<td>Installed</td>
+<td>joblib; native text model as secondary</td>
+</tr>
+<tr>
+<td>LightGBM variant: unweighted or tempered weights + decision rule; small fixed config portfolio</td>
+<td>Challenger 1</td>
+<td>MIT</td>
+<td>Same as incumbent</td>
+<td>Installed</td>
+<td>Same as incumbent</td>
+</tr>
+<tr>
+<td>CatBoost 1.2.10, <code>auto_class_weights</code> Balanced or SqrtBalanced, defaults</td>
+<td>Challenger 2</td>
+<td>Apache-2.0 (<a href="https://pypi.org/pypi/catboost/json" target="_blank" rel="noopener">PyPI</a>)</td>
+<td>CPU; <code>thread_count</code> "doesn't affect results" (<a href="https://catboost.ai/docs/en/references/training-parameters/performance.md" target="_blank" rel="noopener">docs</a>); 64k × 16-class timing unknown</td>
+<td>cp314 wheels</td>
+<td><code>.cbm</code>; ONNX and CoreML export exclude categorical features (<a href="https://catboost.ai/docs/en/concepts/python-reference_catboost_save_model.md" target="_blank" rel="noopener">save_model</a>)</td>
+</tr>
+<tr>
+<td>HistGradientBoosting, balanced</td>
+<td>Cheap dependency-free check</td>
+<td>BSD-3</td>
+<td>Categorical cardinality ≤255</td>
+<td>Installed (sklearn 1.8.0)</td>
+<td>joblib</td>
+</tr>
+<tr>
+<td>Official DecisionTree (depth 20) + Dummy</td>
+<td>Reference floor</td>
+<td>BSD-3</td>
+<td>Seconds</td>
+<td>Installed</td>
+<td>joblib</td>
+</tr>
+<tr>
+<td>TabICLv2 (<code>tabicl</code> 2.2.1)</td>
+<td>Timed side experiment</td>
+<td>BSD-3 code and HF checkpoints (<a href="https://huggingface.co/api/models/jingang/TabICL" target="_blank" rel="noopener">HF API</a>)</td>
+<td>GPU-oriented; pretrained with ≤10 classes, more via hierarchical and mixed-radix ensembling (<a href="https://arxiv.org/html/2602.11139" target="_blank" rel="noopener">TabICLv2</a>); CPU time at 64k rows undocumented</td>
+<td>PyPI classifiers list 3.14; torch wheel unverified</td>
+<td>Fitted model stores training data as context</td>
+</tr>
+<tr>
+<td>TabPFN v2</td>
+<td>Non-production reference on small data</td>
+<td>Apache-2.0 + "Built with PriorLabs-TabPFN" attribution (<a href="https://huggingface.co/Prior-Labs/TabPFN-v2-clf/blob/main/LICENSE.txt" target="_blank" rel="noopener">license</a>)</td>
+<td>10k samples, 500 features, 10 classes (<a href="https://github.com/PriorLabs/TabPFN/blob/main/src/tabpfn/inference_config.py" target="_blank" rel="noopener">inference_config.py</a>)</td>
+<td>Package lists 3.14</td>
+<td>Training data ships with the model</td>
+</tr>
+<tr>
+<td>TabPFN 2.5 / 2.6 / 3 / 3.5</td>
+<td>Excluded</td>
+<td>Non-commercial, non-production; outputs restricted too (<a href="https://huggingface.co/Prior-Labs/tabpfn_3_5/blob/main/LICENSE" target="_blank" rel="noopener">3.5 license</a>)</td>
+<td>CPU capped at 5,000 samples by default (<a href="https://github.com/PriorLabs/TabPFN" target="_blank" rel="noopener">README</a>)</td>
+<td>—</td>
+<td>Not deployable for us</td>
+</tr>
+<tr>
+<td>AutoGluon 1.6.3</td>
+<td>External reference only</td>
+<td>Apache-2.0</td>
+<td>1-hour GPU-recommended top preset</td>
+<td><code>requires_python &lt;3.14</code> (<a href="https://pypi.org/pypi/autogluon.tabular/json" target="_blank" rel="noopener">PyPI</a>)</td>
+<td>Separate 3.13 environment</td>
+</tr>
+</tbody>
+</table></div>
+<p>Licensing removes most TabPFN options outright. The TabPFN-2.5, 2.6, 3 and 3.5 weight licenses are textually identical apart from names and dates. Outputs "may be used only for Non-Commercial Purposes", which excludes "client deliverables" and use "in commercial decision-making" (<a href="https://huggingface.co/Prior-Labs/tabpfn_3_5/blob/main/LICENSE" target="_blank" rel="noopener">TabPFN-3.5 license</a>, <a href="https://huggingface.co/Prior-Labs/tabpfn_3/blob/main/LICENSE" target="_blank" rel="noopener">TabPFN-3 license</a>). Using such a model even to choose what we build is arguably commercial decision-making, so it needs legal clearance first. A corporate hackathon also does not obviously meet the license's definition of a "Data Science Competition". TabPFN v2 is commercially usable but cannot see 16 classes or 64k rows. Among the top-ranked foundation models whose licenses and class limits we could verify, TabICLv2 is the only one that is both permissively licensed and multi-class beyond 10. Its CPU evidence is relative, though: it is 11.8× faster than TabPFN-2.5 on CPU at 10k samples (<a href="https://arxiv.org/html/2602.11139" target="_blank" rel="noopener">TabICLv2</a>). It must be timed locally before it earns a slot, and it should start on Car and the gauntlet.</p>
+<p>Tuning and ensembling should follow evidence from our own budget. A 5-fold LightGBM CV costs ~100-150 s on the case data (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/PLAN.md" target="_blank" rel="noopener">PLAN.md §2</a>), so full-CV tuning allows only 2-4 trials. Optuna is MIT-licensed but not installed. FLAML's own cost model puts CatBoost's initial cost at 15× LightGBM's, and its search moves from cheap to expensive trials (<a href="https://arxiv.org/pdf/1911.04706" target="_blank" rel="noopener">FLAML</a>). The cheapest honest form of "tuning" is therefore TabRepo's: a <strong>fixed, seeded portfolio of 4-6 LightGBM configurations</strong> scored on the shared folds. Every configuration then becomes a column of the BBC-CV matrix, and no new dependency enters the generated project. Ensembles cost nothing extra at selection time, because Caruana-style greedy selection with replacement runs on stored OOF probabilities (<a href="https://arxiv.org/html/2506.16791v4" target="_blank" rel="noopener">TabArena C.4</a>, <a href="https://arxiv.org/html/2311.02971v3" target="_blank" rel="noopener">TabRepo</a>). They do double refit and inference cost, however, and TabArena's headline gains come from ensembles of 200-configuration portfolios. An ensemble should be promoted only if its paired gain clears the same margin as any other candidate.</p>
+<h2 id="imbalance-weighting-and-decision-rules-compete-under-one-gate">Imbalance: weighting and decision rules compete under one gate</h2>
+<p>The collapse is the central fact. On the case data, unweighted LightGBM scores 0.06-0.13 macro-F1 against 0.953-0.960 with <code>class_weight="balanced"</code> (<a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/PLAN.md" target="_blank" rel="noopener">PLAN.md §2</a>). An all-majority predictor gets F1 = 2(0.668)/1.668 ≈ 0.80 on the 66.8% class and 0 elsewhere, so macro-F1 ≈ 0.80/16 ≈ 0.050, exactly the measured Dummy score. A model at 0.06-0.13 is therefore predicting almost nothing but the majority class. The literature says this should not happen to a strong learner that is merely thresholded wrongly. Elor &amp; Averbuch-Elor found that "balancing does not improve prediction performance for the strong ones", and that for XGBoost and CatBoost the best F1 came from "optimizing the threshold (and without balancing)" (<a href="https://arxiv.org/pdf/2201.08528" target="_blank" rel="noopener">Elor &amp; Averbuch-Elor</a>). Their study is binary-only, though, and in their runs <strong>LightGBM behaved like the weak classifiers</strong>, so it does not license dropping weights for LightGBM a priori. Van den Goorbergh et al. showed, for logistic regression only, that every imbalance correction produced strong minority-probability overestimation without improving AUC, and that "similar results were obtained by shifting the probability threshold" (<a href="https://arxiv.org/abs/2202.09101" target="_blank" rel="noopener">van den Goorbergh et al.</a>). LightGBM's documentation warns that class weights "will result in poor estimates of the individual class probabilities" (<a href="https://lightgbm.readthedocs.io/en/stable/pythonapi/lightgbm.LGBMClassifier.html" target="_blank" rel="noopener">LGBMClassifier</a>). The incumbent also uses <code>min_child_samples=5</code> (<code>orchestrator/config.py</code>), a quarter of the library default. Small-Hessian leaves on 29-row classes are a plausible but <strong>unverified</strong> cause of the unweighted failure. A short diagnostic separates the two explanations. If a prior-corrected decision rule on the unweighted model's OOF probabilities recovers most of the 0.95, the collapse was a threshold effect. If it does not, the probabilities themselves are degenerate and training failed.</p>
+<p>One code path covers both binary and multiclass: <code>y_hat = argmax_k(log p_k(x) + b_k)</code>, which for K = 2 is a threshold. scikit-learn cannot do this for us: <code>TunedThresholdClassifierCV</code> optimises a binary metric only (<a href="https://scikit-learn.org/1.8/modules/generated/sklearn.model_selection.TunedThresholdClassifierCV.html" target="_blank" rel="noopener">sklearn docs</a>). Theory supports the shape but not a guarantee. Narasimhan et al. show that Bayes-optimal classifiers for "monotonic" measures, macro-F1 included, take a loss-weighted plug-in form. Their consistent algorithms, however, cover only concave and ratio-of-linear measures, and macro-F1 is neither (<a href="https://proceedings.mlr.press/v37/narasimhanb15.pdf" target="_blank" rel="noopener">Narasimhan et al.</a>). The binary special case is solid: for calibrated probabilities, the F1-optimal threshold is half the optimal F1. For an uninformative score, the F1-optimal rule predicts every example positive, a real hazard for rare classes under macro-F1 (<a href="https://arxiv.org/pdf/1402.1892" target="_blank" rel="noopener">Lipton et al.</a>).</p>
+<p>Three practical rules follow, all to verify on our data. First, with balanced weights, the analytic prior correction is free: by Saerens' rule the offset is b_k = −log w_k (<a href="https://dipot.ulb.ac.be/dspace/bitstream/2013/68391/1/Decaestecker_NeuralComp02.pdf" target="_blank" rel="noopener">Saerens et al.</a>). Search a single scale α ∈ [0, 1] between weighted argmax (α = 0) and full prior correction (α = 1) before attempting 15 free per-class offsets, which 29-row classes cannot support. Second, cross-fit the rule: for each fold, tune on the other folds' OOF predictions and apply to the held-out fold, and report that score. Bound |b_k| and reject any rule that drives a class's precision toward zero. Third, keep probabilities separate from decisions. Fit one-parameter temperature scaling, which scikit-learn 1.8 adds natively for multiclass. Avoid isotonic calibration, which "is not recommended when the number of calibration samples is too low (≪1000)" (<a href="https://scikit-learn.org/1.8/modules/generated/sklearn.calibration.CalibratedClassifierCV.html" target="_blank" rel="noopener">CalibratedClassifierCV</a>). Report log loss and multiclass Brier score, which <code>brier_score_loss</code> supports from 1.7 (<a href="https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.brier_score_loss.html" target="_blank" rel="noopener">brier_score_loss</a>).</p>
+<p>Uncertainty has to be reported where macro-F1 is decided: in the rare classes. One error among 6 rare-class test rows moves that class's recall by about 0.17, and macro-F1 by about 0.01. A 30-row class with 24 correct has recall 0.80, with a Wilson 95% interval of roughly [0.63, 0.91] (our arithmetic). The paired comparison should use the corrected resampled t-statistic. Nadeau &amp; Bengio derived its variance factor (1/J + n₂/n₁) for repeated random splits (<a href="https://proceedings.neurips.cc/paper_files/paper/1999/file/7d12b66d3df6af8d429c1a357d8b9e1a-Paper.pdf" target="_blank" rel="noopener">Nadeau &amp; Bengio</a>); applying it to k-fold with n_test/n_train = 1/(k−1) is a common heuristic. A ROPE of ±0.01 is a reasonable equivalence band (<a href="https://jmlr.org/papers/volume18/16-305/16-305.pdf" target="_blank" rel="noopener">Benavoli et al.</a>). With 5 folds and a pessimistic paired SD of 0.013, the corrected SE is 0.013 × √(1/5 + 1/4) ≈ 0.0087, and a one-sided 95% test needs Δ ≥ 0.019. With 3×5 repeats, that falls to about 0.013. Hence the promotion margin <strong>δ = max(0.01, t₀.₉₅ · s_d · √(1/n + 1/(k−1)))</strong>, computed from the observed paired SD on each run, not hard-coded.</p>
+<p>The gate replaces today's <code>model_score &gt; baseline_score</code> check in <code>evaluator_agent</code> and the DecisionTree-or-Dummy fallback in <code>main.py</code>. Its thresholds marked "judgement" have no published source and should be tuned against historical runs.</p>
+<div class="tbl scroll"><table class="stack">
+<thead>
+<tr>
+<th>Gate</th>
+<th>Rule (all on the same frozen folds, decision rule cross-fitted)</th>
+<th>Basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G0 Integrity</td>
+<td>Probabilities finite and summing to 1; predicts ≥ min(K, classes with ≥20 training rows) distinct classes; no group leakage; rule tuned only off-fold</td>
+<td>Collapse diagnosis</td>
+</tr>
+<tr>
+<td>G1 Trivial floor</td>
+<td>Macro-F1 ≥ Dummy + 0.10</td>
+<td>Judgement; catches 0.06-0.13 collapse</td>
+</tr>
+<tr>
+<td>G2 Reference</td>
+<td>Paired Δ versus official DecisionTree &gt; δ</td>
+<td>Corrected t + ROPE</td>
+</tr>
+<tr>
+<td>G3 Per-class</td>
+<td>Every class with ≥20 training rows: F1 &gt; 0 and Wilson upper bound of recall ≥ the DecisionTree's recall; weakest-class F1 ≥ DecisionTree's − 0.05</td>
+<td>Judgement on slack</td>
+</tr>
+<tr>
+<td>G4 Incumbent</td>
+<td>Replace incumbent only if Δ &gt; δ, or |Δ| ≤ δ and cheaper or simpler</td>
+<td>Occam tie-break</td>
+</tr>
+<tr>
+<td>G5 Probabilities (if consumed)</td>
+<td>OOF log loss ≤ 1.10 × incumbent's after prior correction and temperature</td>
+<td>Judgement</td>
+</tr>
+</tbody>
+</table></div>
+<p>If the preferred candidate fails, the promotion order is deterministic. First comes the next candidate from this run that passes G0-G4, ranked by the <em>lower</em> BBC-CV bound rather than the mean, to avoid promoting a lucky high-variance model. Then the incumbent balanced LightGBM, if it still passes G0-G3 on the current folds. Then the official DecisionTree. Never the Dummy: if even the DecisionTree fails G1, the run stops for human review. One more code change belongs here. Today <code>main.py</code> adopts the Evaluator's round-2 candidate whenever it passes the gate, even when it scores <em>below</em> a round-1 candidate that also passed. A refinement should replace a passing candidate only under the G4 rule.</p>
+<h2 id="agents-add-semantics-and-explanation-not-accuracy">Agents add semantics and explanation, not accuracy</h2>
+<p>The published gains for LLMs in tabular pipelines come from generate-and-verify loops, and even those are fragile. CAAFE raised mean ROC AUC from 0.798 to 0.822 (11 improved, 1 tie, 2 losses) with GPT-4 and TabPFN. That was on datasets of at most 2,000 rows judged on 50/50 splits, and GPT-3.5 improved only 6 of 14 (<a href="https://arxiv.org/pdf/2305.03403" target="_blank" rel="noopener">CAAFE</a>). Küken et al. found GPT-4o-mini features improved 10 of 27 datasets for an average −0.507%, and Gemini-1.5-flash 6 of 27 for −1.161%, versus 21 of 27 and +0.638% for the non-LLM OpenFE. Crucially, this happened <em>despite</em> a loop that only kept features that improved validation performance (<a href="https://arxiv.org/pdf/2410.17787" target="_blank" rel="noopener">Küken et al.</a>). Format alone moved accuracy by up to 76 points for LLaMA-2-13B, with a median spread of 6.4 points for GPT-3.5 (<a href="https://arxiv.org/pdf/2310.11324" target="_blank" rel="noopener">Sclar et al.</a>). On public data, apparent competence can be memorisation. Adult's header is memorised, though random rows are not (<a href="https://arxiv.org/pdf/2404.06209" target="_blank" rel="noopener">Bordt et al.</a>). Contamination effects appear when semantic cues are present and shrink when names are randomised (<a href="https://arxiv.org/html/2510.20351v1" target="_blank" rel="noopener">Silvestri et al.</a>). End-to-end agents depend heavily on scaffolding. At MLE-bench's launch, GPT-4o reached a medal in 8.7% of competitions with AIDE but 0.8% with MLAB (<a href="https://arxiv.org/pdf/2410.07095" target="_blank" rel="noopener">MLE-bench</a>).</p>
+<p>Our own numbers fit this picture. Each agent is called once with a fixed menu. That makes it an informed default chooser, whose accuracy gain over a sound deterministic default should be near zero. The dictionary result (+0.0003, about 2% of fold SD) confirms this for the case data. LLM cost is negligible, about $0.0009-0.0016 per run, so the case against the agents is not cost. It is unverified influence over decisions that change measured performance. The one striking agent success, excluding <code>refund_issued_date</code> "because refund issuance is a downstream action", is a single anecdote on a fixture we built ourselves. It must be re-run with obfuscated names to show whether the signal is semantic or statistical.</p>
+<p>Authority therefore splits cleanly. <strong>Python owns</strong> loading, null normalisation, splits and seeds, metric definitions, the decision layer, gates, promotion, refit, serialisation and every number in the model card. <strong>The Profiler proposes</strong> types, transforms from the closed menu, and leakage suspicions with reasons. The validator already enforces a column enum and arity checks (<code>profiler_agent</code>, <code>validate_feature_plan</code>); exclusion should additionally require corroboration. <strong>The Modeler</strong> chooses among <code>lgbm</code>, <code>hgb</code> and <code>dt</code>, plus weighting: six configurations that a deterministic sweep covers exhaustively. Its defensible role is ordering the portfolio when the budget is tight, and explaining the order. <strong>The Evaluator</strong> may propose one menu refinement. That refinement is scored on the same folds, entered into the BBC-CV matrix and accepted only under G4. <strong>The Packager</strong> writes prose that may cite only numbers from the facts table, and a post-check rejects any other number. Any agent whose ablation shows no decision-quality gain at equal macro-F1 should be downgraded to "explain only". Nothing is lost by that, because its fallback is already the default.</p>
+<h2 id="experiments-ranked-by-information-per-cpu-minute">Experiments ranked by information per CPU-minute</h2>
+<p>All experiments share one rule set. Every contender runs on the same datasets (case with and without dictionary, gauntlet, Adult, Car), the same frozen splits and seeds, 16 threads with <code>OMP_NUM_THREADS</code> and <code>num_threads</code> fixed, and one measurement protocol. That protocol records wall time, CPU time, peak RSS from <code>ru_maxrss</code> (not <code>tracemalloc</code>, which sees only Python-allocator blocks (<a href="https://raw.githubusercontent.com/python/cpython/main/Doc/library/tracemalloc.rst" target="_blank" rel="noopener">CPython docs</a>)), and inference milliseconds per 1,000 rows. "Keep" always means the candidate passes G0-G5 <em>and</em> clears δ against the incumbent on the case data, without losing more than δ on any reusability dataset. A contender that cannot finish within its budget counts as a failed run, not a missing one, following MLE-bench's practice.</p>
+<div class="tbl scroll"><table class="stack">
+<thead>
+<tr>
+<th>ID</th>
+<th>Question</th>
+<th>Configuration</th>
+<th>Expected resources</th>
+<th>Keep if</th>
+<th>Reject if</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E0</td>
+<td>What is our noise floor?</td>
+<td>Incumbent, DecisionTree and Dummy on 3×5 repeated grouped CV; random-stratified versus duplicate-grouped versus wave-grouped CV once</td>
+<td>Case ≈ 3 × 150 s CV + ~150 s per extra split scheme ≈ 10 min; others &lt; 3 min each</td>
+<td>Not a keep/reject test: produces s_d, δ per dataset, and the leakage gap</td>
+<td>—</td>
+</tr>
+<tr>
+<td>E1</td>
+<td>Does a decision layer beat argmax?</td>
+<td>On stored OOF probabilities: argmax; prior correction; 1-parameter α; bounded per-class offsets with shrinkage; all cross-fitted; temperature scaling for probabilities</td>
+<td>Seconds per dataset; no retraining</td>
+<td>Cross-fitted Δ macro-F1 &gt; δ on case; weakest-class F1 not down &gt;0.05; distinct predicted classes not reduced</td>
+<td>Gain ≤ δ: ship argmax, keep the module for diagnostics</td>
+</tr>
+<tr>
+<td>E2</td>
+<td>Is weighting or the decision rule doing the work?</td>
+<td>LightGBM {balanced; sqrt-balanced w ∝ n_k^−0.5; unweighted with <code>min_child_samples=20</code>, <code>min_sum_hessian_in_leaf</code> raised, <code>max_delta_step</code> 1-2} × {argmax, E1 rule}, plus a training-curve check</td>
+<td>≈ 3 × 150 s on case; &lt; 1 min elsewhere</td>
+<td>A variant beats incumbent by &gt; δ, or ties within δ with better log loss</td>
+<td>Unweighted variants fail G1 even with the rule (training failure confirmed)</td>
+</tr>
+<tr>
+<td>E3</td>
+<td>Which family wins at matched budgets?</td>
+<td>Same-wall-time comparison at <strong>60 s</strong> and <strong>480 s</strong> (CV + refit, 16 threads): incumbent; LightGBM 4-6-config fixed portfolio; CatBoost defaults (Balanced and SqrtBalanced) with iterations capped to fit; HGB balanced; all with the E1 rule if kept</td>
+<td>CatBoost case timing unknown (cap 240 s per variant); total ≈ 25 min</td>
+<td>Paired Δ &gt; δ at the 480 s budget and the candidate fits the 8-minute full run</td>
+<td>Over budget, or within δ but slower or larger</td>
+</tr>
+<tr>
+<td>E4</td>
+<td>Do ID encodings matter for new entities?</td>
+<td>LightGBM native categorical with tuned <code>cat_smooth</code>/<code>min_data_per_group</code> versus group-aware OOF target encoding versus frequency encoding; scored on duplicate-grouped and wave-grouped CV</td>
+<td>≈ 3 × 150 s × 2 split schemes ≈ 15 min</td>
+<td>&gt; δ on wave-grouped CV and not worse than −δ on duplicate-grouped</td>
+<td>No gain on either scheme</td>
+</tr>
+<tr>
+<td>E5</td>
+<td>Do the agents add decision quality?</td>
+<td>Factorial: {all fallback, Profiler only, Evaluator only, all agents} × dictionary on/off × names real/obfuscated × ≥5 repeats × 2 prompt variants; injected faults (leaks of varying strength and naming, ID columns, integer-coded categories, unweighted collapse, distractor names); CV cached by plan hash</td>
+<td>~5-11k tokens and ~$0.001-0.002 per run; CV only for distinct plans</td>
+<td>Macro-F1 equivalent within ±0.005 (TOST) <strong>and</strong> higher leakage recall at equal false-positive rate, or better type accuracy versus an oracle</td>
+<td>No decision-metric gain, or decision flip rate across repeats &gt; 10%</td>
+</tr>
+<tr>
+<td>E6</td>
+<td>Is an OOF ensemble worth double cost?</td>
+<td>Greedy selection with replacement over E2/E3 OOF probabilities, cross-fitted, entered as a BBC-CV column</td>
+<td>Seconds to select; refit and inference ≈ sum of members</td>
+<td>Δ &gt; δ versus best single model and full run ≤ 480 s</td>
+<td>Otherwise</td>
+</tr>
+<tr>
+<td>E7</td>
+<td>Can a foundation model fit?</td>
+<td>TabICLv2 on CPU: Car, gauntlet, Adult subsample, then case only if &lt;120 s per fold; TabPFN v2 on Car and gauntlet as a non-production reference</td>
+<td>Unknown; abort any fit &gt; 300 s</td>
+<td>Fits budget end-to-end, Δ &gt; δ, commercial license, acceptable deployment score</td>
+<td>Any of those fails</td>
+</tr>
+</tbody>
+</table></div>
+<p>E3 is the matched-budget comparison the brief asks for. It mirrors TabArena's default / tuned / tuned+ensembled split at our own two budgets rather than theirs. Its result should be read alongside E0's δ: on Car, the incumbent's margin over the tree (0.9694 versus 0.9531, both ± ~0.02) is exactly the kind of gap a paired test may or may not confirm.</p>
+<p>The benchmark table template records one row per dataset × candidate × budget. The incumbent row is pre-filled from the 2026-12-05 case run with dictionary. Its SD is the population SD that <code>summarize_scores</code> currently reports.</p>
+<div class="tbl scroll"><table class="stack">
+<thead>
+<tr>
+<th>Field</th>
+<th>Definition</th>
+<th>Incumbent (case, dictionary)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Experiment / dataset / split</td>
+<td>ID; dataset; group key, folds × repeats, seed</td>
+<td>E0 / case / dup-hash, 5×1, seed 0</td>
+</tr>
+<tr>
+<td>Candidate</td>
+<td>Family, weighting, decision rule, calibration</td>
+<td>LightGBM, balanced, argmax, none</td>
+</tr>
+<tr>
+<td>Budget</td>
+<td>Wall-second cap and threads</td>
+<td>480 s / 16</td>
+</tr>
+<tr>
+<td>Macro-F1</td>
+<td>Mean ± SD over folds</td>
+<td>0.9601 ± 0.0129</td>
+</tr>
+<tr>
+<td>Paired Δ versus incumbent</td>
+<td>Mean, 95% corrected-t CI, P(Δ &gt; 0.01)</td>
+<td>0 (reference)</td>
+</tr>
+<tr>
+<td>BBC-CV estimate</td>
+<td>Mean and 95% percentile CI after selection</td>
+<td>to measure</td>
+</tr>
+<tr>
+<td>Balanced accuracy</td>
+<td>Mean over folds</td>
+<td>to measure</td>
+</tr>
+<tr>
+<td>Weakest class</td>
+<td>Lowest F1 among classes with ≥20 training rows, plus class name</td>
+<td>to measure</td>
+</tr>
+<tr>
+<td>Rare-class floor</td>
+<td>Minimum Wilson lower bound of recall</td>
+<td>to measure</td>
+</tr>
+<tr>
+<td>Predicted classes</td>
+<td>Distinct predicted / K</td>
+<td>to measure (K = 16)</td>
+</tr>
+<tr>
+<td>Probability quality</td>
+<td>Log loss and Brier after correction</td>
+<td>to measure</td>
+</tr>
+<tr>
+<td>Train runtime</td>
+<td>Wall s, CPU s, peak RSS MiB</td>
+<td>221.40 s wall (whole run)</td>
+</tr>
+<tr>
+<td>Inference</td>
+<td>ms per 1k rows (median, p90); cold-start s; artifact MB</td>
+<td>to measure</td>
+</tr>
+<tr>
+<td>LLM</td>
+<td>Tokens in / out; USD</td>
+<td>9,418 / 1,303; $0.0016</td>
+</tr>
+<tr>
+<td>Deployment complexity</td>
+<td>0-22 rubric: dependencies, wheel availability, GPU need, artifact size, training data in artifact, license flag, load safety</td>
+<td>to score</td>
+</tr>
+<tr>
+<td>Gate</td>
+<td>G0-G5 pass/fail and δ used</td>
+<td>passed (current rule)</td>
+</tr>
+<tr>
+<td>Decision</td>
+<td>Keep / reject with reason</td>
+<td>incumbent</td>
+</tr>
+</tbody>
+</table></div>
+<p>The deployment-complexity rubric is our own: no standard metric was found. It should penalise training data embedded in the artifact, which is the case for in-context models such as TabPFN and TabICL. It should hard-flag non-commercial weights, and it should prefer artifacts that load without arbitrary code execution. Pickle, and therefore joblib, executes code on load. skops reduces that risk but has had audit-bypass advisories (<a href="https://osv.dev/vulnerability/PYSEC-2026-1926" target="_blank" rel="noopener">OSV PYSEC-2026-1926</a>).</p>
+<h2 id="phased-plan-for-the-existing-cli">Phased plan for the existing CLI</h2>
+<p>The first change to build is <strong>Phase 1</strong>: persist all candidates' OOF probabilities and add a cross-fitted decision layer with a paired promotion test. It costs seconds of compute, it needs no new dependency, and every later experiment depends on it. <code>cross_validate</code> already returns <code>oof_tables</code> with per-class probability columns for the candidate, the DecisionTree and the Dummy. <code>main.py</code> currently writes only the candidate's table, in its <code>oof</code> stage. <strong>E1 decides whether the offsets stay.</strong> The statistics module stays either way, because it is measurement.</p>
+<div class="tbl scroll"><table class="stack">
+<thead>
+<tr>
+<th>Phase</th>
+<th>Change</th>
+<th>Modules and functions</th>
+<th>Deciding experiment</th>
+<th>Exit criterion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 Measure</td>
+<td>Persist every model's OOF table, the split indices and the seed; add <code>CV_REPEATS</code>; sample SD and paired-difference SD alongside the current population SD; log loss, Brier, weakest-class F1, predicted-class count; LightGBM <code>deterministic=True</code>, <code>force_col_wise=True</code>, fixed <code>num_threads</code></td>
+<td><code>main.py::run</code> (<code>oof</code> stage), <code>tools/cross_validate.py::cross_validate</code>, <code>tools/evaluate.py::summarize_scores</code>, <code>config.py::LIGHTGBM_PARAMS</code>, <code>cost.py</code></td>
+<td>E0</td>
+<td>δ known per dataset; deterministic flag adds &lt; 20% to runtime</td>
+</tr>
+<tr>
+<td>1 Decide (first build)</td>
+<td>New <code>tools/compare.py</code> (corrected t, ROPE, group BBC-CV, Wilson) and <code>tools/decide.py</code> (prior correction, α, bounded offsets, temperature, cross-fitting); a small <code>automl_runtime/decision.py</code> wrapper so the saved Pipeline applies the same rule at inference</td>
+<td>New modules; <code>automl_runtime/prediction.py::prediction_table</code> unchanged because the wrapper sits in <code>model.joblib</code></td>
+<td>E1</td>
+<td>Offsets kept only if E1 passes; golden-prediction test passes</td>
+</tr>
+<tr>
+<td>2 Gate</td>
+<td>Replace <code>beats_tree</code> and <code>classes_pass_gate</code> logic with G0-G5; promotion order over all evaluated candidates; adopt the Evaluator refinement only under G4</td>
+<td><code>agents.py::evaluator_agent</code>, <code>tools/evaluate.py::classes_pass_gate</code>, the <code>elif not decision["gate_passed"]</code> block and the round-2 adoption rule in <code>main.py::run</code></td>
+<td>Replay of E0/E1 runs plus forced <code>--force-model lgbm_default</code></td>
+<td>Collapse rejected every time; no reusability dataset changes model without Δ &gt; δ</td>
+</tr>
+<tr>
+<td>3 Portfolio</td>
+<td>LightGBM variants and a fixed config portfolio; CatBoost family; HGB kept; all scored on frozen folds</td>
+<td><code>tools/cross_validate.py::build_model</code>, <code>agents.py::model_spec</code> and <code>MODEL_FAMILIES</code>, <code>schemas.py::FAMILY</code>, <code>render_project.py::DEPENDENCIES</code> (add catboost only if promoted)</td>
+<td>E2, E3, E6</td>
+<td>Full case run ≤ 480 s; demo ≤ 60 s</td>
+</tr>
+<tr>
+<td>4 Data</td>
+<td>Null tokens, canonical category strings, explicit categorical names, non-ISO dates, generic sentinels, text detection, group-counted rare-class floor, entity-key and time-block splitters, fold-internal leakage detectors</td>
+<td><code>automl_runtime/preprocessing.py::PrepareFeatures</code> and <code>parse_dates</code>, <code>tools/profile_table.py::profile_table</code>, <code>tools/cross_validate.py</code> (split builder)</td>
+<td>E4 plus gauntlet extensions</td>
+<td>All reusability datasets pass unchanged; planted faults detected</td>
+</tr>
+<tr>
+<td>5 Agents</td>
+<td>Corroboration rule for leakage exclusion; Modeler reduced to ordering or removed; Packager number check</td>
+<td><code>agents.py::profiler_agent</code>, <code>exclude_leakage</code>, <code>modeler_agent</code>, <code>packager_agent</code></td>
+<td>E5</td>
+<td>Agents kept only where E5 shows decision-quality gains</td>
+</tr>
+<tr>
+<td>6 Package</td>
+<td>Hashed lock via <code>uv pip compile --generate-hashes</code> (<a href="https://raw.githubusercontent.com/astral-sh/uv/main/docs/pip/compile.md" target="_blank" rel="noopener">uv docs</a>); <code>metadata.json</code> with SHA-256 of data, model and plan, versions and <code>threadpool_info</code>; <code>InconsistentVersionWarning</code> raised as an error; tests for golden predictions, column order, dtype drift, empty and single-row input, probability sums; drift report with unseen-level rate</td>
+<td><code>tools/render_project.py</code>, <code>templates/test_inference.py</code>, <code>templates/predict.py</code></td>
+<td>Fresh-venv pytest on all five outputs</td>
+<td>All generated projects pass in a clean venv</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two constraints shape the sequence. The <strong>60 s demo</strong> runs one grouped fold, so paired statistics are impossible there. Demo mode should therefore never change the promoted family: it reports the single-fold gate against the DecisionTree with a bootstrap interval and reuses the decision rule stored by the last full run. The <strong>480 s full run</strong> has about 260 s of headroom today, which makes E3's CatBoost timing the binding question for Phase 3. If CatBoost at 64k rows × 16 classes needs more than ~200 s for five folds, it moves to an opt-in <code>--mode extended</code>, and the default portfolio stays LightGBM-only plus references. The generated project should keep joblib as its primary artifact in the pinned environment, as scikit-learn's persistence guide endorses, while recording that there is "no supported way" to load across versions (<a href="https://scikit-learn.org/1.8/model_persistence.html" target="_blank" rel="noopener">sklearn persistence</a>). The model card should follow Mitchell et al.'s sections, with intended use and out-of-scope use (for example, new waves) stated explicitly (<a href="https://arxiv.org/abs/1810.03993" target="_blank" rel="noopener">Mitchell et al.</a>).</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>The research shifts where effort pays. Our accuracy problem is essentially solved: the incumbent beats the official tree on every reusability dataset, by margins from 0.016 (Car) to 0.049 (case). The open risks are decisions that look like improvements but sit inside the noise. Those include a dictionary that adds 0.0003, a refinement adopted because it beats the tree rather than the incumbent, a winner reported at its optimistic CV mean, and an agent that drops a column on a hunch. Each of them is fixed by measurement infrastructure, not by modelling. That is why the decision layer and paired gate come before CatBoost or foundation models, and why they are almost free.</p>
+<p>Two implications reach beyond this hackathon. First, the published leaderboards that make foundation models look decisive rest on GPU budgets, log-loss scoring and licenses we cannot use. The deployable frontier for a local, commercial, CPU-only tool is therefore still a well-gated GBDT portfolio, with TabICLv2 as the only foundation model worth timing. Second, the honest claim for the agents is narrower and more defensible than "they choose the model". They read meaning that statistics cannot read, and they explain decisions a reviewer must trust. That claim stays only as far as obfuscated-name ablations and injected-fault recall prove it.</p>
+<p class="foot">Built from <a href="https://github.com/vamshidharre/ai-hackathon-capgemini-stuttgart/blob/claude/eager-shannon-7togp5/reports/Local%20tabular%20AutoML%20architecture.md" target="_blank" rel="noopener">reports/Local tabular AutoML architecture.md</a> on branch <code>claude/eager-shannon-7togp5</code>. The detailed flow diagram needs its renderer to load; without it, the diagram's source text is shown instead.</p>
+</article>
+<script>
+{
+const S=[["Ingest","labels, dup hash"],["Profile","aggregates only"],["Feature plan","validated menu"],["Frozen folds","dup, entity or time"],["Portfolio","identical folds"],["OOF store","all probabilities"],["Decision + stats","offsets, paired t"],["Gate G0–G5","noise margin δ"],["Package","refit, tests, card"]];
+const g=document.getElementById('stations');
+const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+g.innerHTML=S.map(([a,b],i)=>{const x=13+i*132,cx=x+59,gate=i===7;
+return `<rect class="${gate?'gate':'box'}" x="${x}" y="70" width="118" height="58" rx="6"/>`+
+`<text class="t${gate?' on':''}" x="${cx}" y="94" text-anchor="middle">${esc(a)}</text>`+
+`<text class="s${gate?' on':''}" x="${cx}" y="113" text-anchor="middle">${esc(b)}</text>`+
+(i<8?`<path class="route" d="M${x+118} 99H${x+130}" marker-end="url(#ar)"/>`:'')}).join('');
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+{
+const t=document.documentElement.dataset.theme;
+const dark=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+try{if(window.mermaid){mermaid.initialize({startOnLoad:false,theme:dark?'dark':'neutral',securityLevel:'strict',fontFamily:'Inter, system-ui, sans-serif',flowchart:{useMaxWidth:true}});mermaid.run({querySelector:'.mermaid'}).catch(()=>{})}}catch(e){}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "retail_error_analysis_features_b",
+  "description": "Attempt b) of the accuracy push (2026-12-06): the three date gaps that best separate the most confused contact pairs in the error analysis of the baseline run (14->09, 13->09, 07<->13: delivery vs agreement end; 02->09, 07<->13: agreement length; 02->09: catalog approval vs agreement end).",
+  "derived": [
+    {"transform": "date_diff", "arguments": ["agreement_end_date", "store_delivery_date"], "reason": "Agreement time left at delivery"},
+    {"transform": "date_diff", "arguments": ["agreement_end_date", "agreement_start_date"], "reason": "Length of the supply agreement"},
+    {"transform": "date_diff", "arguments": ["agreement_end_date", "catalog_approval_date"], "reason": "Agreement time left at catalog approval"}
+  ]
+}
